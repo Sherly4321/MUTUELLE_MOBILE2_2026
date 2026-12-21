@@ -9,6 +9,9 @@ import { useResponsive } from "../../theme/useResponsive";
 import { Icon } from "../ui/Icon";
 import { Avatar } from "../ui/Avatar";
 import { Logo } from "./Logo";
+import { OfflineBanner } from "./OfflineBanner";
+import { useOffline } from "../../offline/network";
+import { oublierEchec } from "../../offline/outbox";
 import { ROLE_LABELS, useSession } from "../../session/SessionContext";
 import { ESPACE_LABELS, MENU } from "../../navigation/menu";
 import { FEATURES, FeatureKey } from "../../navigation/featureRegistry";
@@ -97,6 +100,7 @@ export const Workspace: React.FC<{ active: NavKey; activeFeature?: FeatureKey; c
             </Pressable>
           </View>
         </View>
+        <OfflineBanner />
         <View style={styles.content}>{children}</View>
         {isPhone ? (
           <View style={[styles.tabs, { paddingBottom: Math.max(insets.bottom, 6) }]}>
@@ -169,8 +173,9 @@ const Notifications: React.FC<{ open: boolean; setOpen: (v: boolean) => void; on
     { n: r.data?.length ?? 0, t: "remboursement(s) à valider" },
   ].filter((i) => i.n > 0) : [];
   const list = (notifs.data ?? []).slice(0, 20);
+  const { echecs } = useOffline();
   const unread = (notifs.data ?? []).filter((n) => !n.lu).length;
-  const hasDot = unread > 0 || items.length > 0;
+  const hasDot = unread > 0 || items.length > 0 || echecs.length > 0;
   const refresh = () => qc.invalidateQueries({ queryKey: ["notifications"] });
   const openItem = async (n: NotificationItem) => {
     if (!n.lu) await notificationsApi.marquerLue(n.id).catch(() => {});
@@ -197,6 +202,19 @@ const Notifications: React.FC<{ open: boolean; setOpen: (v: boolean) => void; on
               ) : null}
             </View>
             <ScrollView style={{ maxHeight: 420 }}>
+              {echecs.map((e) => (
+                <View key={e.id} style={styles.notifRow}>
+                  <Icon name="alert-triangle" size={15} color={COLORS.destructive} />
+                  <View style={{ flex: 1 }}>
+                    <Text style={[styles.notifTitle, { fontFamily: FONTS.semibold }]}>{e.libelle} non envoyé(e)</Text>
+                    <Text style={styles.notifText}>Refusé à la synchronisation : {e.message}</Text>
+                    <Text style={styles.notifDate}>{dateTime(e.date)}</Text>
+                  </View>
+                  <Pressable onPress={() => oublierEchec(e.id)} accessibilityRole="button" accessibilityLabel="Ignorer">
+                    <Icon name="x" size={15} color={COLORS.mutedForeground} />
+                  </Pressable>
+                </View>
+              ))}
               {items.map((i) => <Text key={i.t} style={styles.notifItem}><Text style={{ fontFamily: FONTS.semibold }}>{i.n}</Text> {i.t}</Text>)}
               {list.map((n) => (
                 <Pressable key={n.id} onPress={() => openItem(n)} style={styles.notifRow} accessibilityRole="button">
@@ -208,7 +226,7 @@ const Notifications: React.FC<{ open: boolean; setOpen: (v: boolean) => void; on
                   </View>
                 </Pressable>
               ))}
-              {items.length === 0 && list.length === 0 ? <Text style={styles.notifItem}>Aucune notification.</Text> : null}
+              {items.length === 0 && list.length === 0 && echecs.length === 0 ? <Text style={styles.notifItem}>Aucune notification.</Text> : null}
             </ScrollView>
           </Pressable>
         </Pressable>

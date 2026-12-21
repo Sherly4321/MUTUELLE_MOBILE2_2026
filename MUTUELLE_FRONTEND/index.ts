@@ -19,4 +19,10 @@ function Bootstrap() {
   return App ? React.createElement(App) : null;
 }
 
+// Web (hors développement) : service worker pour ouvrir le site sans réseau (public/sw.js).
+const nav = (globalThis as { navigator?: { serviceWorker?: { register: (u: string) => Promise<unknown> } } }).navigator;
+if (!__DEV__ && nav?.serviceWorker) {
+  nav.serviceWorker.register("/sw.js").catch(() => {});
+}
+
 registerRootComponent(Bootstrap);

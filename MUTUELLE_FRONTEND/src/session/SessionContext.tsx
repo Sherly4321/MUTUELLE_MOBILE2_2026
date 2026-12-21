@@ -3,6 +3,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { authApi } from "../services/api";
 import type { Membre, Poste } from "../types";
 import { clearSession, loadSession, saveSession } from "./storage";
+import { setCacheScope, viderCache } from "../offline/cache";
 
 /**
  * Session de l'application.
@@ -70,7 +71,13 @@ export const SessionProvider: React.FC<{ children: React.ReactNode }> = ({ child
 
   useEffect(() => {
     loadSession()
-      .then((raw) => { if (raw) setUser(JSON.parse(raw) as SessionUser); })
+      .then((raw) => {
+        if (raw) {
+          const u = JSON.parse(raw) as SessionUser;
+          setCacheScope(u.id);
+          setUser(u);
+        }
+      })
       .catch(() => {})
       .finally(() => setRestoring(false));
   }, []);
@@ -84,15 +91,18 @@ export const SessionProvider: React.FC<{ children: React.ReactNode }> = ({ child
     }
     const next = kind === "administration" ? fromPoste(res.data as Poste) : fromMembre(res.data as Membre);
     await saveSession(JSON.stringify(next));
+    setCacheScope(next.id);
     queryClient.clear();
     setUser(next);
   }, [queryClient]);
 
   const deconnecter = useCallback(async () => {
+    await viderCache(user?.id);
+    setCacheScope(null);
     await clearSession();
     queryClient.clear();
     setUser(null);
-  }, [queryClient]);
+  }, [queryClient, user]);
 
   const value = useMemo<SessionValue>(() => ({
     user,

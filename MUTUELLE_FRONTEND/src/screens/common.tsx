@@ -52,7 +52,11 @@ export function useOperation() {
       await qc.invalidateQueries();
       const serverMessage = result && typeof result === "object" && typeof (result as { message?: unknown }).message === "string"
         ? (result as { message: string }).message : undefined;
-      if (pending.onDone) {
+      const queued = !!(result && typeof result === "object" && (result as { queued?: unknown }).queued);
+      if (queued) {
+        // Hors ligne : la demande attend le retour du réseau (voir src/offline/outbox.ts).
+        setDone({ title: "Enregistré hors ligne", message: serverMessage });
+      } else if (pending.onDone) {
         pending.onDone(result);
       } else {
         setDone({ title: pending.success, message: pending.successMessage ?? serverMessage });

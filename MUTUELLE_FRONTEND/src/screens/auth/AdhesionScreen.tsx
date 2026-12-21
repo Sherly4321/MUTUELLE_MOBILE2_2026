@@ -30,6 +30,7 @@ export default function AdhesionScreen() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<unknown>(null);
   const [sent, setSent] = useState(false);
+  const [queued, setQueued] = useState(false);
 
   const submit = async () => {
     setError(null);
@@ -39,10 +40,11 @@ export default function AdhesionScreen() {
     if (!PHONE.test(tel)) return setError(invalidInputError("Saisissez un numéro camerounais valide (6XXXXXXXX ou 2XXXXXXXX)."));
     setLoading(true);
     try {
-      await adhesionsApi.soumettre({
+      const r = await adhesionsApi.soumettre({
         nom: nom.trim(), prenom: prenom.trim() || undefined, couriel: couriel.trim().toLowerCase(), telephone: tel,
         parrain: parrain.trim() || undefined, message: message.trim() || undefined,
       });
+      setQueued(!!(r as unknown as { queued?: boolean }).queued);
       setSent(true);
     } catch (e) {
       setError(e);
@@ -64,9 +66,11 @@ export default function AdhesionScreen() {
           {sent ? (
             <View style={{ gap: 14, marginTop: 18 }}>
               <View style={styles.okIcon}><Icon name="check" size={26} color={COLORS.primary} /></View>
-              <Text style={styles.h1}>Demande envoyée</Text>
+              <Text style={styles.h1}>{queued ? "Demande enregistrée" : "Demande envoyée"}</Text>
               <Text style={styles.sub}>
-                Votre demande a été transmise au secrétaire général. Après validation, vous recevrez vos identifiants de connexion.
+                {queued
+                  ? "Vous êtes hors ligne : votre demande est gardée sur cet appareil et sera envoyée automatiquement au retour du réseau."
+                  : "Votre demande a été transmise au secrétaire général. Après validation, vous recevrez vos identifiants de connexion."}
               </Text>
               <Button title="Retour à la connexion" icon="arrow-left" variant="secondary" onPress={goLogin} />
             </View>
