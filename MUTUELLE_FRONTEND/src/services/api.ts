@@ -6,7 +6,7 @@ import { callRoute } from "../api/client";
 import type {
   BilanResponse, Depense, DettesResponse, EligibilityResponse, Exercice, InteretsEtat, LoginResponse, Membre, NatureDepense, OperationResponse,
   ParametresAide, ParametresGeneraux, Pret, Poste, RaisonVersement, RecouvrementResultat, Remboursement, Renflouement, RenflouementCalcul,
-  RepartitionInteret, Sortie, SoldeTotalResponse, Versement, DemandeAdhesion, DemandeAdhesionForm, StatutAdhesion, NotificationItem, MessageBureau, AssistantEtat, AssistantReponse,
+  RepartitionInteret, Sortie, SoldeTotalResponse, Versement, DemandeAdhesion, DemandeAdhesionForm, StatutAdhesion, NotificationItem, MessageBureau, AssistantEtat, AssistantReponse, SuiviAnnuel,
 } from "../types";
 
 const id = (value: string) => ({ id: value });
@@ -157,4 +157,8 @@ export const messagerieApi = {
 export const assistantApi = {
   etat: () => callRoute<AssistantEtat>("assistantEtat"),
   demander: (message: string, membreId?: string) => callRoute<AssistantReponse>("assistantMessage", { body: { message, membreId } }),
+};
+
+export const suiviAnnuelApi = {
+  lire: (exerciceId: string, membreId?: string) => callRoute<SuiviAnnuel>("suiviAnnuel", { params: id(exerciceId), query: { membreId } }),
 };

@@ -132,6 +132,9 @@ export const ROUTES = {
   notificationLue: r("POST", "/api/notifications/{id}/lu", "L3"),
   notificationsToutLu: r("POST", "/api/notifications/tout-lu", "L3"),
 
+  // Suivi annuel solidarité / renflouement (réunion §3.3)
+  suiviAnnuel: r("GET", "/api/exercices/{id}/suivi-annuel", "L12"),
+
   // Messagerie du bureau (réunion §3.12)
   messagesBureau: r("GET", "/api/bureau/messages", "L3"),
   envoyerMessageBureau: r("POST", "/api/bureau/messages", "L3"),

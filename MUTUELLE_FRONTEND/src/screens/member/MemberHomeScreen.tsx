@@ -4,10 +4,11 @@ import { useNavigation } from "@react-navigation/native";
 import { NativeStackNavigationProp } from "@react-navigation/native-stack";
 import { useQuery } from "@tanstack/react-query";
 import { AsyncContent, Badge, Banner, BottomNote, Icon, KeyValue, Panel, PanelHeading, PendingContractBadge, ScreenHeader, StatCard, toneForEtat } from "../../components/ui";
+import { SuiviAnnuelPanel } from "../shared/SuiviAnnuelPanel";
 import { Page } from "../../components/layout/Page";
 import { COLORS, TYPOGRAPHY } from "../../theme/tokens";
 import { useResponsive } from "../../theme/useResponsive";
-import { membresApi, operationsApi } from "../../services/api";
+import { membresApi, operationsApi, exercicesApi } from "../../services/api";
 import { useSession } from "../../session/SessionContext";
 import { OperationsTable } from "../shared/OperationsTable";
 import type { AppStackParamList } from "../../navigation/types";
@@ -26,6 +27,7 @@ export default function MemberHomeScreen() {
   const solde = useQuery({ queryKey: ["solde", id], queryFn: () => membresApi.soldeTotal(id), enabled: !!id });
   const dettes = useQuery({ queryKey: ["dettes", id], queryFn: () => membresApi.dettes(id), enabled: !!id });
   const prets = useQuery({ queryKey: ["prets", "membre", id], queryFn: () => membresApi.prets(id), enabled: !!id });
+  const exerciceEnCours = useQuery({ queryKey: ["exercice-en-cours"], queryFn: exercicesApi.enCours, retry: 0 });
   const ops = useQuery({ queryKey: ["operations", "membre", id], queryFn: () => operationsApi.duMembre(id), enabled: !!id });
   const enCours = (prets.data ?? []).find((p) => p.statut !== "rembourse");
   const recent = (ops.data ?? []).slice().sort((a, b) => (b.dateOperation ?? "").localeCompare(a.dateOperation ?? "")).slice(0, 5);
@@ -77,6 +79,7 @@ export default function MemberHomeScreen() {
           </View>
         </Panel>
       </View>
+      {exerciceEnCours.data ? <SuiviAnnuelPanel style={{ marginTop: 16 }} exerciceId={exerciceEnCours.data.id} membreId={id} /> : null}
       <BottomNote text="Votre espace personnel : vos informations sont à jour à chaque ouverture." />
     </Page>
   );

@@ -314,3 +314,11 @@ export interface MessageBureau {
 /** Assistant (réunion §3.13). */
 export interface AssistantEtat { disponible: boolean; mode: string; suggestions: string[] }
 export interface AssistantReponse { intention: string; reponse: string; suggestions: string[] }
+
+/** Suivi annuel (réunion §3.3) : État X-1, Dette X-1, Versé X, Dette X. */
+export interface SuiviPoste { etatPrecedent: number; dettePrecedente: number; verse: number; dette: number; formuleReunion: number }
+export interface SuiviLigne { membreId: string; nom: string; prenom?: string | null; etat?: string | null; solidarite: SuiviPoste; renflouement: SuiviPoste }
+export interface SuiviAnnuel {
+  exerciceId: string; dateOuverture: string; exercicePrecedentId?: string | null; dateOuverturePrecedent?: string | null;
+  enCours: boolean; lignes: SuiviLigne[];
+}

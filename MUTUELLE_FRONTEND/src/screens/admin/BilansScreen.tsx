@@ -7,6 +7,7 @@ import { COLORS, TYPOGRAPHY } from "../../theme/tokens";
 import { useResponsive } from "../../theme/useResponsive";
 import { absoluteUrl } from "../../api/client";
 import { bilansApi, exercicesApi } from "../../services/api";
+import { SuiviAnnuelPanel } from "../shared/SuiviAnnuelPanel";
 import { useServerError } from "../../components/ui";
 import type { BilanResponse } from "../../types";
 import { amount, date, dateTime, fcfa, humanize } from "../../utils/format";
@@ -94,6 +95,8 @@ export default function BilansScreen({ breadcrumb }: { breadcrumb: string[] }) {
           </>
         ) : null}
       </AsyncContent>
+      <SuiviAnnuelPanel style={{ marginTop: 16 }}
+        exerciceId={portee !== "global" ? portee : (exercices.data ?? []).find((e) => e.statut === "en cours")?.id ?? exercices.data?.[0]?.id} />
       {errorElement}
     </Page>
   );

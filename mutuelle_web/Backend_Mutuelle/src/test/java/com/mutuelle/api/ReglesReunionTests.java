@@ -62,6 +62,7 @@ class ReglesReunionTests {
     @Autowired private MessageBureauRepository messageBureauRepository;
     @Autowired private PosteRepository posteRepository;
     @Autowired private AssistantService assistantService;
+    @Autowired private SuiviAnnuelService suiviAnnuelService;
     @Autowired private com.mutuelle.api.controller.AuthController authController;
 
     private int compteur = 0;
@@ -507,5 +508,41 @@ class ReglesReunionTests {
         assertEquals("EPARGNE", assistantService.repondre("quel est mon solde d'épargne", m.getId()).intention());
         assertEquals("INCONNU", assistantService.repondre("quelle heure est-il", null).intention());
         assertThrows(IllegalArgumentException.class, () -> assistantService.repondre("   ", null));
+    }
+
+    // ----- Lot 7 : suivi annuel solidarité / renflouement (§3.3) -----
+
+    @Test
+    @DisplayName("Suivi annuel : état et dette à X-1, versé et dette à X, pour la solidarité et le renflouement")
+    void suiviAnnuel() {
+        Membre m1 = membreService.enregistrerMembre(CreateMembreRequest.builder()
+                .nom("Suivi").prenom("Sol").couriel("suivi@test.cm").telephone("677444555").build()); // doit 150 000
+        Membre a = membreAJour("0");
+
+        horloge.setDateSimulee(LocalDateTime.of(2025, 1, 10, 9, 0));
+        exerciceService.ouvrirExercice(false);
+        versementService.accepterVersement(versementService.demanderSolidarite(m1.getId(), new BigDecimal("100000")).getId());
+        depenseService.enregistrer(NatureDepense.AGAPE, new BigDecimal("100000"), null);
+        horloge.setDateSimulee(LocalDateTime.of(2025, 12, 31, 18, 0));
+        exerciceService.cloturerExercice();   // seul « a » est à jour : il doit 100 000 de renflouement
+
+        horloge.setDateSimulee(LocalDateTime.of(2026, 1, 10, 9, 0));
+        Exercice x = exerciceService.ouvrirExercice(false).getExercice();
+        versementService.accepterVersement(versementService.demanderSolidarite(m1.getId(), new BigDecimal("50000")).getId());
+        versementService.accepterVersement(versementService.demanderRenflouement(a.getId(), new BigDecimal("40000")).getId());
+
+        SuiviAnnuelService.Suivi suivi = suiviAnnuelService.suivi(x.getId(), null);
+        assertNotNull(suivi.exercicePrecedentId());
+        SuiviAnnuelService.Ligne l1 = suivi.lignes().stream().filter(l -> l.membreId().equals(m1.getId())).findFirst().orElseThrow();
+        assertEquals(0, l1.solidarite().etatPrecedent().compareTo(new BigDecimal("100000")));
+        assertEquals(0, l1.solidarite().dettePrecedente().compareTo(new BigDecimal("50000")));
+        assertEquals(0, l1.solidarite().verse().compareTo(new BigDecimal("50000")));
+        assertEquals(0, l1.solidarite().dette().compareTo(BigDecimal.ZERO));
+
+        SuiviAnnuelService.Ligne la = suiviAnnuelService.suivi(x.getId(), a.getId()).lignes().get(0);
+        assertEquals(0, la.renflouement().dettePrecedente().compareTo(new BigDecimal("100000")));
+        assertEquals(0, la.renflouement().verse().compareTo(new BigDecimal("40000")));
+        assertEquals(0, la.renflouement().dette().compareTo(new BigDecimal("60000")));
+        assertThrows(IllegalArgumentException.class, () -> suiviAnnuelService.suivi("inconnu", null));
     }
 }
