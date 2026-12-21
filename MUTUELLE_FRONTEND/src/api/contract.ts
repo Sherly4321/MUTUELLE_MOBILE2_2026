@@ -145,9 +145,9 @@ export const ROUTES = {
   supprimerTypeAide: r("DELETE", "/api/aides-parametres/{id}", "L9"),
   postes: r("GET", "/api/postes", "L13"),
 
-  // Assistant — absent du backend (relais serveur prévu, aucune clé côté client)
-  assistantEtat: r("GET", "/api/assistant/etat", "L14", false),
-  assistantMessage: r("POST", "/api/assistant/message", "L14", false),
+  // Assistant (réunion §3.13) — réponses par règles côté serveur, aucune clé côté client
+  assistantEtat: r("GET", "/api/assistant/etat", "L14"),
+  assistantMessage: r("POST", "/api/assistant/message", "L14"),
 
   hello: r("GET", "/api/hello", "Transverse"),
 } satisfies Record<string, ContractRoute>;

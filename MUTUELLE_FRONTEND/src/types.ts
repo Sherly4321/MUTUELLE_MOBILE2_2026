@@ -310,3 +310,7 @@ export interface MessageBureau {
   auteurPoste?: string | null;
   auteurNom?: string | null;
 }
+
+/** Assistant (réunion §3.13). */
+export interface AssistantEtat { disponible: boolean; mode: string; suggestions: string[] }
+export interface AssistantReponse { intention: string; reponse: string; suggestions: string[] }

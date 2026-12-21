@@ -6,7 +6,7 @@ import { callRoute } from "../api/client";
 import type {
   BilanResponse, Depense, DettesResponse, EligibilityResponse, Exercice, InteretsEtat, LoginResponse, Membre, NatureDepense, OperationResponse,
   ParametresAide, ParametresGeneraux, Pret, Poste, RaisonVersement, RecouvrementResultat, Remboursement, Renflouement, RenflouementCalcul,
-  RepartitionInteret, Sortie, SoldeTotalResponse, Versement, DemandeAdhesion, DemandeAdhesionForm, StatutAdhesion, NotificationItem, MessageBureau,
+  RepartitionInteret, Sortie, SoldeTotalResponse, Versement, DemandeAdhesion, DemandeAdhesionForm, StatutAdhesion, NotificationItem, MessageBureau, AssistantEtat, AssistantReponse,
 } from "../types";
 
 const id = (value: string) => ({ id: value });
@@ -152,4 +152,9 @@ export const notificationsApi = {
 export const messagerieApi = {
   lister: () => callRoute<MessageBureau[]>("messagesBureau"),
   envoyer: (posteId: string, contenu: string) => callRoute<MessageBureau>("envoyerMessageBureau", { body: { posteId, contenu } }),
+};
+
+export const assistantApi = {
+  etat: () => callRoute<AssistantEtat>("assistantEtat"),
+  demander: (message: string, membreId?: string) => callRoute<AssistantReponse>("assistantMessage", { body: { message, membreId } }),
 };

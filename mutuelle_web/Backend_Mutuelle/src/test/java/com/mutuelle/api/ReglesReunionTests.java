@@ -61,6 +61,7 @@ class ReglesReunionTests {
     @Autowired private MessagerieBureauService messagerieBureauService;
     @Autowired private MessageBureauRepository messageBureauRepository;
     @Autowired private PosteRepository posteRepository;
+    @Autowired private AssistantService assistantService;
     @Autowired private com.mutuelle.api.controller.AuthController authController;
 
     private int compteur = 0;
@@ -479,5 +480,32 @@ class ReglesReunionTests {
 
         assertThrows(IllegalArgumentException.class, () -> messagerieBureauService.envoyer(null, "intrus"));
         assertThrows(IllegalArgumentException.class, () -> messagerieBureauService.envoyer(sg.getId(), "   "));
+    }
+
+    // ----- Lot 6 : assistant (§3.13) -----
+
+    @Test
+    @DisplayName("Assistant : reconnaît le sujet et répond avec les paramètres et la situation du membre")
+    void assistantParRegles() {
+        Membre m = membreAJour("80000");
+        m.setDetteRenflouement(new BigDecimal("55000.00"));
+        m.mettreAJourEtat();
+        membreRepository.save(m);
+
+        var dette = assistantService.repondre("Combien je DOIS à la mutuelle ?", m.getId());
+        assertEquals("DETTE", dette.intention());
+        assertTrue(dette.reponse().contains("55 000 FCFA"), dette.reponse());
+
+        var emprunt = assistantService.repondre("Comment fonctionne un prêt ?", null);
+        assertEquals("EMPRUNT", emprunt.intention());
+        assertTrue(emprunt.reponse().contains("9 700 FCFA"), emprunt.reponse());
+
+        var aide = assistantService.repondre("Bonjour, puis-je avoir une aide maladie ?", m.getId());
+        assertEquals("AIDE", aide.intention());
+        assertTrue(aide.reponse().contains("renflouement"), aide.reponse());
+
+        assertEquals("EPARGNE", assistantService.repondre("quel est mon solde d'épargne", m.getId()).intention());
+        assertEquals("INCONNU", assistantService.repondre("quelle heure est-il", null).intention());
+        assertThrows(IllegalArgumentException.class, () -> assistantService.repondre("   ", null));
     }
 }
