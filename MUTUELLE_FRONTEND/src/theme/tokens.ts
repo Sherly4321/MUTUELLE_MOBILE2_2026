@@ -1,9 +1,15 @@
+import { activePalette } from "./themeStore";
+
 /**
  * Design system — repris de responsive-frontend-main (src/styles.css, thème « Mutuelle :
  * a calm, community-first financial workspace »). Couleurs oklch converties en hexadécimal.
  * Aucune couleur ne doit être écrite en dur hors de ce fichier.
  */
-export const COLORS = {
+export const COLORS: Record<
+  | "background" | "foreground" | "card" | "primary" | "primaryForeground" | "secondary" | "muted" | "mutedForeground"
+  | "accent" | "border" | "sidebar" | "mint" | "blue" | "blueInk" | "peach" | "peachInk" | "lavender" | "lavenderInk"
+  | "warning" | "warningBg" | "inactive" | "inactiveBg" | "banner" | "bannerInk" | "destructive" | "destructiveBg"
+  | "overlay" | "shadow" | "logoBg" | "logoInk", string> = {
   background: "#F5F8F6",
   foreground: "#192922",
   card: "#FFFFFF",
@@ -32,7 +38,13 @@ export const COLORS = {
   destructiveBg: "#FDECEA",
   overlay: "rgba(12, 20, 15, 0.4)",
   shadow: "#0C140F",
-} as const;
+  logoBg: "#B6E9CD",
+  logoInk: "#174A3B",
+};
+
+// Thème choisi dans Paramètres › Apparence (réunion §3.15) : remplace les couleurs de marque
+// avant que les écrans ne construisent leurs styles. Par défaut : orange.
+Object.assign(COLORS, activePalette());
 
 /** Tons des pastilles (icônes, avatars) : fond + encre, comme les classes .mint/.blue/.peach/.lavender. */
 export type Tone = "mint" | "blue" | "peach" | "lavender";

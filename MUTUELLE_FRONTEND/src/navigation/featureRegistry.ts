@@ -38,7 +38,7 @@ export const FEATURES: Feature[] = [
   { key: "depenses", label: "Dépenses", description: "Agapé, prime du bureau, fonctionnement", icon: "shopping-bag", tone: "lavender", lot: "L11", routes: ["depenses", "creerDepense"] },
   { key: "bilans", label: "Rapports financiers", description: "Bilans et export", icon: "bar-chart-2", tone: "lavender", lot: "L12", routes: ["bilanGlobal", "bilanExercice"] },
   { key: "historique", label: "Historique", description: "Journal des opérations", icon: "clock", tone: "mint", lot: "L16", routes: ["operations"] },
-  { key: "parametres", label: "Paramètres", description: "Montants, taux, caisses", icon: "sliders", tone: "blue", lot: "L13", routes: ["parametres"] },
+  { key: "parametres", label: "Paramètres", description: "Montants, taux, caisses, apparence", icon: "sliders", tone: "blue", lot: "L13", routes: ["parametres"] },
 ];
 
 export const isFeatureServed = (f: Feature) => f.routes.every(isServed);

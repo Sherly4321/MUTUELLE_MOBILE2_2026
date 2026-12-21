@@ -3,6 +3,7 @@ import { StyleSheet, Text, View } from "react-native";
 import { useQuery } from "@tanstack/react-query";
 import { AsyncContent, Badge, Button, KeyValue, Modal, Panel, PanelHeading, ScreenHeader, TextField } from "../../components/ui";
 import { Page } from "../../components/layout/Page";
+import { AppearancePanel } from "../shared/AppearancePanel";
 import { COLORS, TYPOGRAPHY } from "../../theme/tokens";
 import { useResponsive } from "../../theme/useResponsive";
 import { parametresApi } from "../../services/api";
@@ -59,6 +60,7 @@ export default function ParametresScreen({ breadcrumb }: { breadcrumb: string[] 
           ))}
         </View>
       </AsyncContent>
+      <AppearancePanel style={{ marginTop: 16 }} />
       {edit && q.data ? <EditForm initial={q.data} onClose={() => setEdit(false)} onSubmit={(next, changes) => {
         setEdit(false);
         op.ask({ title: "Enregistrer les paramètres", message: changes.length ? undefined : "Aucune valeur modifiée.", details: changes,
