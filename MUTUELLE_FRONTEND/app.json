@@ -6,9 +6,22 @@
     "orientation": "default",
     "userInterfaceStyle": "light",
     "newArchEnabled": true,
-    "ios": { "supportsTablet": true },
-    "android": { "edgeToEdgeEnabled": true, "usesCleartextTraffic": true },
-    "web": { "bundler": "metro", "favicon": "./assets/favicon.png" },
-    "plugins": ["expo-secure-store", "expo-font"]
+    "ios": {
+      "supportsTablet": true
+    },
+    "android": {
+      "edgeToEdgeEnabled": true,
+      "usesCleartextTraffic": true,
+      "package": "cm.enspy.mutuelle",
+      "versionCode": 1
+    },
+    "web": {
+      "bundler": "metro",
+      "favicon": "./assets/favicon.png"
+    },
+    "plugins": [
+      "expo-secure-store",
+      "expo-font"
+    ]
   }
 }
