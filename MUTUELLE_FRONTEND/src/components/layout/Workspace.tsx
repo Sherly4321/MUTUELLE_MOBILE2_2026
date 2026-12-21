@@ -3,7 +3,7 @@ import { Modal as RNModal, Pressable, ScrollView, StyleSheet, Text, View } from 
 import { useNavigation } from "@react-navigation/native";
 import { NativeStackNavigationProp } from "@react-navigation/native-stack";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { COLORS, FONTS, RADIUS, SHADOW, TYPOGRAPHY } from "../../theme/tokens";
 import { useResponsive } from "../../theme/useResponsive";
 import { Icon } from "../ui/Icon";
@@ -13,8 +13,9 @@ import { ROLE_LABELS, useSession } from "../../session/SessionContext";
 import { ESPACE_LABELS, MENU } from "../../navigation/menu";
 import { FEATURES, FeatureKey } from "../../navigation/featureRegistry";
 import type { AppStackParamList, NavKey } from "../../navigation/types";
-import { exercicesApi, remboursementsApi, sortiesApi, versementsApi } from "../../services/api";
-import { date } from "../../utils/format";
+import { exercicesApi, notificationsApi, remboursementsApi, sortiesApi, versementsApi } from "../../services/api";
+import { date, dateTime } from "../../utils/format";
+import type { NotificationItem } from "../../types";
 
 type Nav = NativeStackNavigationProp<AppStackParamList>;
 
@@ -84,7 +85,7 @@ export const Workspace: React.FC<{ active: NavKey; activeFeature?: FeatureKey; c
             {!isPhone ? <><View style={styles.divider} /><Text style={styles.school} numberOfLines={1}>École Polytechnique de Yaoundé</Text></> : null}
           </View>
           <View style={styles.topRight}>
-            <Notifications open={notifOpen} setOpen={setNotifOpen} />
+            <Notifications open={notifOpen} setOpen={setNotifOpen} onOpenFeature={(k) => { setNotifOpen(false); goFeature(k); }} />
             <Pressable style={[styles.profile, isPhone && styles.profilePhone]} onPress={() => go("Profil")} accessibilityRole="button" accessibilityLabel="Mon profil">
               <Avatar first={user.firstName} last={user.displayName.split(" ").slice(-1)[0]} size={34} />
               {!isPhone ? (
@@ -144,10 +145,20 @@ const ExerciseMini: React.FC = () => {
   );
 };
 
-/** Cloche : opérations en attente de décision (comptées à partir des listes renvoyées par le serveur). */
-const Notifications: React.FC<{ open: boolean; setOpen: (v: boolean) => void }> = ({ open, setOpen }) => {
-  const { espace } = useSession();
+/**
+ * Cloche (réunion §3.12) : notifications enregistrées sur le serveur (adhésions, messages du bureau…)
+ * et, pour les responsables, opérations en attente de décision. Relue toutes les 30 secondes.
+ */
+const Notifications: React.FC<{ open: boolean; setOpen: (v: boolean) => void; onOpenFeature: (k: FeatureKey) => void }> = ({ open, setOpen, onOpenFeature }) => {
+  const { espace, user } = useSession();
+  const qc = useQueryClient();
   const admin = espace !== "membre";
+  const dest = { membreId: user?.membreId, role: user && user.role !== "MB" ? user.role : undefined };
+  const notifs = useQuery({
+    queryKey: ["notifications", dest.membreId, dest.role],
+    queryFn: () => notificationsApi.lister(dest),
+    enabled: !!(dest.membreId || dest.role), retry: 0, refetchInterval: 30000,
+  });
   const v = useQuery({ queryKey: ["versements", "en-attente"], queryFn: versementsApi.enAttente, enabled: admin, retry: 0 });
   const s = useQuery({ queryKey: ["sorties", "en-attente-sg"], queryFn: sortiesApi.enAttentePremierNiveau, enabled: admin, retry: 0 });
   const s2 = useQuery({ queryKey: ["sorties", "en-attente-tr"], queryFn: sortiesApi.enAttenteSecondNiveau, enabled: admin, retry: 0 });
@@ -157,20 +168,49 @@ const Notifications: React.FC<{ open: boolean; setOpen: (v: boolean) => void }> 
     { n: (s.data?.length ?? 0) + (s2.data?.length ?? 0), t: "demande(s) de sortie à décider" },
     { n: r.data?.length ?? 0, t: "remboursement(s) à valider" },
   ].filter((i) => i.n > 0) : [];
-  const hasDot = items.length > 0;
+  const list = (notifs.data ?? []).slice(0, 20);
+  const unread = (notifs.data ?? []).filter((n) => !n.lu).length;
+  const hasDot = unread > 0 || items.length > 0;
+  const refresh = () => qc.invalidateQueries({ queryKey: ["notifications"] });
+  const openItem = async (n: NotificationItem) => {
+    if (!n.lu) await notificationsApi.marquerLue(n.id).catch(() => {});
+    refresh();
+    if (n.lien && admin && FEATURES.some((f) => f.key === n.lien)) onOpenFeature(n.lien as FeatureKey);
+  };
   return (
     <View>
-      <Pressable style={styles.iconBtn} onPress={() => setOpen(!open)} accessibilityRole="button" accessibilityLabel="Notifications">
+      <Pressable style={styles.iconBtn} onPress={() => setOpen(!open)} accessibilityRole="button"
+        accessibilityLabel={unread > 0 ? `Notifications, ${unread} non lue(s)` : "Notifications"}>
         <Icon name="bell" size={20} color={COLORS.mutedForeground} />
-        {hasDot ? <View style={styles.bellDot} /> : null}
+        {unread > 0 ? <View style={styles.bellCount}><Text style={styles.bellCountText}>{unread > 9 ? "9+" : unread}</Text></View>
+          : hasDot ? <View style={styles.bellDot} /> : null}
       </Pressable>
       <RNModal visible={open} transparent animationType="fade" onRequestClose={() => setOpen(false)}>
         <Pressable style={styles.notifBackdrop} onPress={() => setOpen(false)}>
-          <View style={styles.notifPanel}>
-            <Text style={TYPOGRAPHY.h2}>Notifications</Text>
-            {items.length === 0 ? <Text style={styles.notifItem}>Aucune opération en attente.</Text>
-              : items.map((i) => <Text key={i.t} style={styles.notifItem}><Text style={{ fontFamily: FONTS.semibold }}>{i.n}</Text> {i.t}</Text>)}
-          </View>
+          <Pressable style={styles.notifPanel} onPress={() => {}}>
+            <View style={styles.notifHead}>
+              <Text style={TYPOGRAPHY.h2}>Notifications</Text>
+              {unread > 0 ? (
+                <Pressable onPress={() => { notificationsApi.toutLu(dest).catch(() => {}).finally(refresh); }} accessibilityRole="button">
+                  <Text style={styles.notifAction}>Tout marquer comme lu</Text>
+                </Pressable>
+              ) : null}
+            </View>
+            <ScrollView style={{ maxHeight: 420 }}>
+              {items.map((i) => <Text key={i.t} style={styles.notifItem}><Text style={{ fontFamily: FONTS.semibold }}>{i.n}</Text> {i.t}</Text>)}
+              {list.map((n) => (
+                <Pressable key={n.id} onPress={() => openItem(n)} style={styles.notifRow} accessibilityRole="button">
+                  {!n.lu ? <View style={styles.unreadDot} /> : <View style={{ width: 7 }} />}
+                  <View style={{ flex: 1 }}>
+                    <Text style={[styles.notifTitle, !n.lu && { fontFamily: FONTS.semibold }]}>{n.titre}</Text>
+                    <Text style={styles.notifText}>{n.message}</Text>
+                    <Text style={styles.notifDate}>{dateTime(n.dateCreation)}</Text>
+                  </View>
+                </Pressable>
+              ))}
+              {items.length === 0 && list.length === 0 ? <Text style={styles.notifItem}>Aucune notification.</Text> : null}
+            </ScrollView>
+          </Pressable>
         </Pressable>
       </RNModal>
     </View>
@@ -219,6 +259,15 @@ const styles = StyleSheet.create({
   drawerRoot: { flex: 1, flexDirection: "row" },
   drawerOverlay: { flex: 1, backgroundColor: COLORS.overlay },
   notifBackdrop: { flex: 1, alignItems: "flex-end", paddingTop: 70, paddingHorizontal: 16 },
-  notifPanel: { width: 300, maxWidth: "100%", backgroundColor: COLORS.card, borderWidth: 1, borderColor: COLORS.border, borderRadius: 10, padding: 20, ...SHADOW, shadowOpacity: 0.12 },
+  notifPanel: { width: 340, maxWidth: "100%", backgroundColor: COLORS.card, borderWidth: 1, borderColor: COLORS.border, borderRadius: 10, padding: 20, ...SHADOW, shadowOpacity: 0.12 },
   notifItem: { ...TYPOGRAPHY.small, color: COLORS.foreground, paddingVertical: 12, borderBottomWidth: 1, borderColor: COLORS.border },
+  notifHead: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 10, marginBottom: 6 },
+  notifAction: { ...TYPOGRAPHY.small, color: COLORS.primary, fontFamily: FONTS.semibold },
+  notifRow: { flexDirection: "row", gap: 10, paddingVertical: 11, borderBottomWidth: 1, borderColor: COLORS.border },
+  unreadDot: { width: 7, height: 7, borderRadius: 4, backgroundColor: COLORS.primary, marginTop: 5 },
+  notifTitle: { ...TYPOGRAPHY.small, color: COLORS.foreground },
+  notifText: { ...TYPOGRAPHY.small, color: COLORS.mutedForeground, marginTop: 2 },
+  notifDate: { fontFamily: FONTS.regular, fontSize: 10, color: COLORS.mutedForeground, marginTop: 4 },
+  bellCount: { position: "absolute", top: 4, right: 3, minWidth: 17, height: 17, paddingHorizontal: 4, borderRadius: 9, backgroundColor: COLORS.destructive, alignItems: "center", justifyContent: "center", borderWidth: 1.5, borderColor: COLORS.card },
+  bellCountText: { fontFamily: FONTS.bold, fontSize: 9.5, color: COLORS.primaryForeground },
 });

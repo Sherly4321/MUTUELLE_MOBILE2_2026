@@ -56,6 +56,8 @@ class ReglesReunionTests {
     @Autowired private PasswordService passwordService;
     @Autowired private AdhesionService adhesionService;
     @Autowired private DemandeAdhesionRepository demandeAdhesionRepository;
+    @Autowired private NotificationService notificationService;
+    @Autowired private NotificationRepository notificationRepository;
     @Autowired private com.mutuelle.api.controller.AuthController authController;
 
     private int compteur = 0;
@@ -80,6 +82,7 @@ class ReglesReunionTests {
     @AfterEach
     void nettoyer() {
         horloge.reset();
+        notificationRepository.deleteAll();
         demandeAdhesionRepository.deleteAll();
         operationRepository.deleteAll();
         renflouementRepository.deleteAll();
@@ -421,5 +424,30 @@ class ReglesReunionTests {
         assertEquals(StatutAdhesion.REJETEE, r.getStatut());
         assertEquals("Dossier incomplet", r.getMotifRejet());
         assertTrue(membreRepository.findByCouriel("y@test.cm").isEmpty());
+    }
+
+    // ----- Lot 3 : notifications (§3.12) -----
+
+    @Test
+    @DisplayName("Notifications : le SG est prévenu d'une demande, le membre et son parrain de la validation")
+    void notificationsAdhesion() {
+        Membre parrain = membreAJour("0");
+        DemandeAdhesion d = adhesionService.soumettre(com.mutuelle.api.dto.DemandeAdhesionRequest.builder()
+                .nom("Notif").couriel("notif@test.cm").telephone("677222333").parrain(parrain.getTelephone()).build());
+        List<Notification> sg = notificationService.lister(null, "SG");
+        assertEquals(1, sg.size());
+        assertEquals("adhesions", sg.get(0).getLien());
+        assertFalse(sg.get(0).getLu());
+
+        AdhesionService.Validation v = adhesionService.valider(d.getId());
+        assertEquals(2, notificationService.lister(null, "SG").size());
+        assertEquals(1, notificationService.lister(v.membre().getId(), null).size());
+        assertEquals(1, notificationService.lister(parrain.getId(), null).size());
+
+        assertEquals(2, notificationService.toutMarquerLu(null, "sg"));
+        assertTrue(notificationService.lister(null, "SG").stream().allMatch(Notification::getLu));
+        assertFalse(notificationService.lister(v.membre().getId(), null).get(0).getLu(),
+                "Marquer les notifications du SG ne touche pas celles des membres.");
+        assertThrows(IllegalArgumentException.class, () -> notificationService.lister(null, null));
     }
 }

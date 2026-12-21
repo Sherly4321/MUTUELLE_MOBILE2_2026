@@ -290,3 +290,13 @@ export interface DemandeAdhesionForm {
   parrain?: string;
   message?: string;
 }
+
+/** Notification enregistrée sur le serveur (réunion §3.12). */
+export interface NotificationItem {
+  id: string;
+  titre: string;
+  message: string;
+  lien?: string | null;
+  lu: boolean;
+  dateCreation: string;
+}

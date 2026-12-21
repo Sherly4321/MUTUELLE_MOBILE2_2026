@@ -127,6 +127,11 @@ export const ROUTES = {
   validerAdhesion: r("POST", "/api/adhesions/{id}/valider", "L3"),
   rejeterAdhesion: r("POST", "/api/adhesions/{id}/rejeter", "L3"),
 
+  // Notifications (réunion §3.12) — destinataire passé en paramètre (membreId, role)
+  notifications: r("GET", "/api/notifications", "L3"),
+  notificationLue: r("POST", "/api/notifications/{id}/lu", "L3"),
+  notificationsToutLu: r("POST", "/api/notifications/tout-lu", "L3"),
+
   // Paramètres, postes, types d'aide
   parametres: r("GET", "/api/parametres", "L13"),
   modifierParametres: r("PUT", "/api/parametres", "L13"),

@@ -30,6 +30,7 @@ public class AdhesionService {
     @Autowired private MembreRepository membreRepository;
     @Autowired private MembreService membreService;
     @Autowired private SimulationClock horloge;
+    @Autowired private NotificationService notificationService;
 
     /** Résultat d'une validation : la demande traitée et le membre créé (avec son mot de passe initial). */
     public record Validation(DemandeAdhesion demande, Membre membre) {
@@ -63,6 +64,8 @@ public class AdhesionService {
                 .build();
         demande = demandeRepository.save(demande);
         log.info("[ADHESION] Nouvelle demande {} ({}).", demande.getId(), couriel);
+        notificationService.notifierPoste("SG", "Nouvelle demande d'adhésion",
+                nomComplet(demande.getPrenom(), demande.getNom()) + " demande à adhérer à la mutuelle.", "adhesions");
         return enrichir(demande);
     }
 
@@ -93,6 +96,16 @@ public class AdhesionService {
         demande.setDateTraitement(horloge.now());
         demandeRepository.save(demande);
         log.info("[ADHESION] Demande {} validée : membre {} créé.", id, membre.getId());
+        String nom = nomComplet(demande.getPrenom(), demande.getNom());
+        // Information du SG et du nouveau membre après validation (§3.11, §3.12).
+        notificationService.notifierPoste("SG", "Adhésion validée",
+                "Le compte de " + nom + " a été créé. Transmettez-lui ses identifiants.", "membres");
+        notificationService.notifierMembre(membre.getId(), "Bienvenue dans la mutuelle",
+                "Votre adhésion a été validée par le secrétaire général. Pensez à changer votre mot de passe depuis votre profil.", null);
+        if (demande.getParrainId() != null) {
+            notificationService.notifierMembre(demande.getParrainId(), "Votre filleul a rejoint la mutuelle",
+                    nom + ", que vous avez parrainé(e), est désormais membre.", null);
+        }
         return new Validation(enrichir(demande), membre);
     }
 
@@ -130,6 +143,10 @@ public class AdhesionService {
             throw new IllegalArgumentException("Le parrain indiqué n'est plus actif.");
         }
         return Optional.of(m);
+    }
+
+    private static String nomComplet(String prenom, String nom) {
+        return ((prenom != null && !prenom.isBlank() ? prenom + " " : "") + nom).trim();
     }
 
     private DemandeAdhesion enrichir(DemandeAdhesion d) {
