@@ -447,7 +447,7 @@ class JournalEtBilanTests {
 
     @Test
     @DisplayName("Une pénalité appliquée est une SORTIE : elle ne gonfle pas les entrées du bilan")
-    void penaliteEstUneSortieAuJournal() {
+    void penaliteEstUneCreanceAuJournal() {
         Membre membre = creerMembre("MOUKAM", "journal.penalite@univ-yaounde1.cm", "677106417");
         ouvrirExercice();
 
@@ -480,18 +480,16 @@ class JournalEtBilanTests {
         assertEquals(1, penalites.size());
 
         Operation penalite = penalites.get(0);
-        assertEquals(SensOperation.SORTIE, penalite.getSens(),
-                "La pénalité retranche l'épargne du membre et le solde de la caisse : "
-                        + "le journal doit l'inscrire en sortie.");
+        assertEquals(SensOperation.ENTREE, penalite.getSens(),
+                "La pénalité est une créance de la caisse Épargne sur l'emprunteur : "
+                        + "elle s'ajoute au montant à rembourser.");
         assertEquals(CaisseOperation.EPARGNE, penalite.getCaisse());
-        assertEquals(0, new BigDecimal("15300.00").compareTo(penalite.getMontant()),
-                "Pénalité fixe 15 000 + intérêt de retard 300.");
+        assertEquals(0, new BigDecimal("15000.00").compareTo(penalite.getMontant()),
+                "Pénalité fixe de 15 000, ajoutée au montant à rembourser.");
 
-        // Le bilan doit suivre le même sens que le mouvement de caisse constaté.
-        BilanResponse bilan = bilanService.bilanExercice(exerciceEnCours.getId());
-        assertEquals(0, BigDecimal.ZERO.compareTo(bilan.getTotalEntrees()),
-                "Aucune entrée : la caisse Épargne a baissé.");
-        assertEquals(0, new BigDecimal("15300.00").compareTo(bilan.getTotalSorties()));
+        Membre apres = membreRepository.findById(aJour.getId()).orElseThrow();
+        assertEquals(0, new BigDecimal("50000.00").compareTo(apres.getEpargne()),
+                "L'épargne n'est plus prélevée.");
     }
 
     /** Solde les dettes d'ouverture d'exercice d'un membre, via des versements acceptés. */

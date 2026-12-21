@@ -24,6 +24,10 @@ public class Exercice {
     @Column(name = "date_fermeture")
     private LocalDateTime dateFermeture;
 
+    /** Date de fin prévue, fixée à la création : pas de clôture avant cette date. */
+    @Column(name = "date_fin_prevue")
+    private LocalDateTime dateFinPrevue;
+
     @NotNull
     @Column(name = "statut", nullable = false, length = 50)
     @Builder.Default

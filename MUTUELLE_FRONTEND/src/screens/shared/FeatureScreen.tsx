@@ -13,6 +13,8 @@ import ExercicesScreen from "../admin/ExercicesScreen";
 import ParametresScreen from "../admin/ParametresScreen";
 import BilansScreen from "../admin/BilansScreen";
 import HistoriqueScreen from "../admin/HistoriqueScreen";
+import RenflouementScreen from "../admin/RenflouementScreen";
+import DepensesScreen from "../admin/DepensesScreen";
 
 /** Aiguillage du hub : chaque fonction ouvre son écran ; une fonction non servie ouvre son écran d'attente. */
 export default function FeatureScreen({ route }: NativeStackScreenProps<AppStackParamList, "Feature">) {
@@ -32,6 +34,8 @@ export default function FeatureScreen({ route }: NativeStackScreenProps<AppStack
     case "parametres": return <ParametresScreen breadcrumb={breadcrumb} />;
     case "bilans": return <BilansScreen breadcrumb={breadcrumb} />;
     case "historique": return <HistoriqueScreen breadcrumb={breadcrumb} />;
+    case "renflouement": return <RenflouementScreen breadcrumb={breadcrumb} />;
+    case "depenses": return <DepensesScreen breadcrumb={breadcrumb} />;
     default: return <PendingFeatureScreen feature={feature} breadcrumb={breadcrumb} />;
   }
 }

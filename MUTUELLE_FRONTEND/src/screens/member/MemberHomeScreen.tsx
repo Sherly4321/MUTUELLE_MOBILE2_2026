@@ -35,15 +35,20 @@ export default function MemberHomeScreen() {
       <ScreenHeader breadcrumb={["Espace membre", "Mon tableau de bord"]} eyebrow="MON ESPACE PERSONNEL" live
         title={`Bonjour, ${user?.firstName ?? ""} ✦`} subtitle="Votre épargne, vos contributions et vos projets, en toute clarté."
         actions={me.data?.etat ? <Badge label={`Membre ${etatLabel(me.data.etat).toLowerCase()}`} tone={toneForEtat(me.data.etat)} /> : undefined} />
-      <Banner title="Votre solidarité fait la différence." text="Merci de contribuer à l'avenir de notre communauté." />
+      {me.data?.etat === "Inactif" ? (
+        <Banner icon="alert-octagon" eyebrow="Inscription caduque" title="Votre compte est inactif."
+          text={me.data.messageEtat ?? "Contactez l'administrateur pour régler vos dettes."} />
+      ) : (
+        <Banner title="Votre solidarité fait la différence." text="Merci de contribuer à l'avenir de notre communauté." />
+      )}
 
       <AsyncContent isLoading={solde.isLoading || dettes.isLoading} error={solde.error || dettes.error} onRetry={() => { solde.refetch(); dettes.refetch(); }}>
         <View style={[styles.grid, { marginTop: 22 }]}>
           {[
-            <StatCard key="e" label="Mon épargne" value={amount(solde.data?.epargne)} icon="briefcase" tone="mint" trend={`Intérêts : ${amount(solde.data?.interet)} FCFA`} sub={`Solde total ${fcfa(solde.data?.soldeTotal)}`} neutral />,
+            <StatCard key="e" label="Mon épargne" value={amount(solde.data?.epargne)} icon="briefcase" tone="mint" trend={`Dont intérêts : ${amount(solde.data?.interet)} FCFA`} sub="Intérêts répartis chaque mois et ajoutés à l'épargne" neutral />,
             <StatCard key="p" label="Mon emprunt en cours" value={amount(enCours?.montantARembourser ?? 0)} icon="credit-card" tone="blue"
               trend={enCours ? `Échéance le ${date(enCours.dateEcheance)}` : "Aucun emprunt"} sub={enCours ? `Prêt de ${fcfa(enCours.montant)}` : "Vous n'avez pas d'emprunt en cours"} neutral />,
-            <StatCard key="d" label="Mes dettes" value={amount(dettes.data?.total)} icon="alert-circle" tone="peach" trend="Solidarité, renflouement, emprunt" sub="Montant total dû" neutral />,
+            <StatCard key="d" label="Ce que je dois" value={amount(dettes.data?.total)} icon="alert-circle" tone="peach" trend="Solidarité, renflouement, emprunt" sub="Montant total dû" neutral />,
           ].map((c, i) => <View key={i} style={{ width: `${100 / Math.min(3, statColumns)}%`, padding: 7 }}>{c}</View>)}
         </View>
       </AsyncContent>
@@ -59,11 +64,13 @@ export default function MemberHomeScreen() {
         </Panel>
         <Panel padded style={twoColumns ? { flex: 1, minWidth: 0 } : styles.stacked}>
           <Icon name="shield" size={26} color={COLORS.primary} />
-          <Text style={[TYPOGRAPHY.h2, { marginTop: 16 }]}>Mes contributions</Text>
-          <KeyValue label="Inscription" value={me.data?.inscriptionPayee ? "Réglée" : `Reste ${fcfa(dettes.data?.detteInscription)}`} />
-          <KeyValue label="Solidarité" value={me.data?.solidaritePayee ? "À jour" : `Reste ${fcfa(dettes.data?.detteSolidarite)}`} />
-          <KeyValue label="Renflouement" value={fcfa(dettes.data?.detteRenflouement)} />
+          <Text style={[TYPOGRAPHY.h2, { marginTop: 16 }]}>Ce que je dois</Text>
+          <KeyValue label="Solidarité" value={me.data?.solidaritePayee ? "Payée" : `Reste ${fcfa(dettes.data?.detteSolidarite)}`} />
+          <KeyValue label="Renflouement" value={(dettes.data?.detteRenflouement ?? 0) > 0 ? `Reste ${fcfa(dettes.data?.detteRenflouement)}` : "À jour"} />
           <KeyValue label="Emprunt" value={fcfa(dettes.data?.detteEmprunt)} />
+          {(dettes.data?.detteInscription ?? 0) > 0 ? <KeyValue label="Inscription" value={`Reste ${fcfa(dettes.data?.detteInscription)}`} /> : null}
+          <KeyValue label="Total" value={fcfa(dettes.data?.total)} strong />
+          <Text style={[styles.muted, { marginTop: 10 }]}>Pour recevoir une aide : solidarité payée en entier et aucun renflouement dû.</Text>
           <View style={styles.session}>
             <Text style={styles.muted}>Session en cours</Text>
             <PendingContractBadge />

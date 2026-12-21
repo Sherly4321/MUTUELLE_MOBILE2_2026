@@ -38,6 +38,13 @@ public class ExerciceService {
     @Autowired
     private ParametresGenerauxService parametresGenerauxService;
 
+    @Autowired
+    private SimulationClock horloge;
+
+    @Autowired
+    @org.springframework.context.annotation.Lazy
+    private RenflouementService renflouementService;
+
     public Optional<Exercice> getExerciceEnCours() {
         return exerciceRepository.findByStatut("en cours");
     }
@@ -51,7 +58,22 @@ public class ExerciceService {
         return exerciceRepository.findAllByOrderByDateOuvertureDesc();
     }
 
+    /** Ouverture sans date de fin (compatibilité) : aucune contrainte de clôture. */
     public ExerciceCreationResponse ouvrirExercice(boolean force) {
+        return ouvrirExercice(force, null, null);
+    }
+
+    /**
+     * Ouvre un exercice. Les paramètres sont fixés au début de l'exercice ; la date de fin
+     * prévue empêche une clôture anticipée (Bilan réunion §3.5, §3.14).
+     *
+     * <p>Le renflouement n'est plus calculé ici : il est calculé à la clôture, à partir des
+     * dépenses réelles de l'exercice (voir {@link RenflouementService}).</p>
+     *
+     * @param dateDebut date de début, ou {@code null} pour maintenant
+     * @param dateFin   date de fin prévue, ou {@code null} pour ne pas en fixer
+     */
+    public ExerciceCreationResponse ouvrirExercice(boolean force, LocalDateTime dateDebut, LocalDateTime dateFin) {
         if (exerciceRepository.findByStatut("en cours").isPresent()) {
             throw new IllegalStateException("Il y a déjà un exercice en cours.");
         }
@@ -60,81 +82,59 @@ public class ExerciceService {
             throw new IllegalStateException("Impossible d'ouvrir un exercice car il y a des emprunts non remboursés.");
         }
 
-        ParametresGeneraux parametres = parametresGenerauxService.getParametres();
-        long totalMembres = membreRepository.count();
-        if (totalMembres == 0) {
+        if (membreRepository.count() == 0) {
             throw new IllegalStateException("Aucun membre enregistré dans la mutuelle.");
         }
 
-        long membresActifs = membreRepository.countByEtatNot("Inactif");
-        if (membresActifs == 0) {
-            throw new IllegalStateException(
-                    "Aucun membre actif pour répartir les renflouements d'inscription et de solidarité.");
+        LocalDateTime debut = dateDebut != null ? dateDebut : horloge.now();
+        if (dateFin != null && !dateFin.isAfter(debut)) {
+            throw new IllegalArgumentException("La date de fin de l'exercice doit être postérieure à sa date de début.");
         }
-
-        BigDecimal nbActifs = BigDecimal.valueOf(membresActifs);
-
-        // Renflouement caisse solidarités :
-        // (montant_solidarité × total membres) − solde actuel de la caisse,
-        // réparti entre les membres actifs.
-        BigDecimal cibleSolidarite = parametres.getMontantSolidarite()
-                .multiply(BigDecimal.valueOf(totalMembres));
-        BigDecimal soldeCaisseSolidarite = parametres.getCaisseSolidarites() != null
-                ? parametres.getCaisseSolidarites()
-                : BigDecimal.ZERO;
-        BigDecimal montantRenflouementSolidarite = cibleSolidarite.subtract(soldeCaisseSolidarite);
-        if (montantRenflouementSolidarite.compareTo(BigDecimal.ZERO) < 0) {
-            montantRenflouementSolidarite = BigDecimal.ZERO;
-        }
-        BigDecimal partSolidarite = montantRenflouementSolidarite.divide(nbActifs, 0, RoundingMode.CEILING);
-
-        // Renflouement caisse inscriptions : (mensualité × nb mois) + complément + forfait,
-        // réparti entre les membres actifs uniquement.
-        BigDecimal montantRenflouementInscription = parametres.getMontantRenflouementInscription();
-        BigDecimal partInscription = montantRenflouementInscription.divide(nbActifs, 0, RoundingMode.CEILING);
-
-        if (partSolidarite.compareTo(BigDecimal.ZERO) > 0) {
-            membreRepository.appliquerPartSolidariteOuvertureExercice(partSolidarite);
-        }
-        if (partInscription.compareTo(BigDecimal.ZERO) > 0) {
-            membreRepository.appliquerPartInscriptionOuvertureExercice(partInscription);
-        }
-        membreRepository.recalculerEtatApresOuvertureExercice();
 
         Exercice exercice = Exercice.builder()
                 .id(UUID.randomUUID().toString())
-                .dateOuverture(LocalDateTime.now())
+                .dateOuverture(debut)
+                .dateFinPrevue(dateFin)
                 .statut("en cours")
                 .build();
         Exercice saved = exerciceRepository.save(exercice);
 
-        log.info("[EXERCICE] Nouvel exercice ouvert (ID: {}). "
-                        + "Renflouement inscription: {} / {} actifs → part {}. "
-                        + "Renflouement solidarité: {} (cible {} − caisse {}) / {} actifs → part {}.",
-                saved.getId(),
-                montantRenflouementInscription, membresActifs, partInscription,
-                montantRenflouementSolidarite, cibleSolidarite, soldeCaisseSolidarite, membresActifs, partSolidarite);
+        long membresActifs = membreRepository.countByEtatNot("Inactif");
+        log.info("[EXERCICE] Nouvel exercice ouvert (ID: {}), du {} au {}.", saved.getId(), debut, dateFin);
 
         return ExerciceCreationResponse.builder()
                 .exercice(saved)
-                .partSolidarite(partSolidarite)
-                .partInscription(partInscription)
-                .montantRenflouementInscription(montantRenflouementInscription)
-                .montantRenflouementSolidarite(montantRenflouementSolidarite)
+                .partSolidarite(BigDecimal.ZERO)
+                .partInscription(BigDecimal.ZERO)
+                .montantRenflouementInscription(BigDecimal.ZERO)
+                .montantRenflouementSolidarite(BigDecimal.ZERO)
                 .nbMembresActifs(membresActifs)
                 .build();
     }
 
+    /**
+     * Clôture l'exercice en cours : refusée avant la date de fin prévue ou s'il reste des
+     * prêts en cours. Le renflouement de l'exercice est calculé au moment de la clôture.
+     */
     public Exercice cloturerExercice() {
         Exercice active = exerciceRepository.findByStatut("en cours")
                 .orElseThrow(() -> new IllegalStateException("Aucun exercice n'est en cours."));
+
+        LocalDateTime maintenant = horloge.now();
+        if (active.getDateFinPrevue() != null && maintenant.isBefore(active.getDateFinPrevue())) {
+            throw new IllegalStateException("Impossible de clôturer l'exercice avant sa date de fin ("
+                    + active.getDateFinPrevue().toLocalDate().format(java.time.format.DateTimeFormatter.ofPattern("dd/MM/yyyy"))
+                    + ").");
+        }
 
         if (pretRepository.existsByStatut("non rembourse")) {
             throw new IllegalStateException("Impossible de clôturer l'exercice s'il y a des prêts en cours.");
         }
 
+        renflouementService.calculer(active);
+
         active.setStatut("ferme");
-        active.setDateFermeture(LocalDateTime.now());
+        active.setDateFermeture(maintenant);
         Exercice saved = exerciceRepository.save(active);
 
         log.info("[EXERCICE] Exercice clôturé (ID: {})", saved.getId());

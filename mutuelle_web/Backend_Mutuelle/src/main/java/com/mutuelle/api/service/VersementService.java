@@ -41,6 +41,9 @@ public class VersementService {
     @Autowired
     private JournalOperationService journal;
 
+    @Autowired
+    private RenflouementService renflouementService;
+
     public Versement demanderInscription(String membreId, BigDecimal montant) {
         Exercice exercice = exerciceService.requireExerciceEnCours();
         Membre membre = membreRepository.findById(membreId)
@@ -133,6 +136,34 @@ public class VersementService {
         log.info("[NOTIFICATION - TRESORIER] Nouveau versement d'épargne créé en attente de validation pour le membre {} (ID: {}). Montant: {}",
                 membre.getCouriel(), membre.getId(), montant);
 
+        return saved;
+    }
+
+    /** Paiement (total ou partiel) du renflouement dû, en attente de validation du trésorier. */
+    public Versement demanderRenflouement(String membreId, BigDecimal montant) {
+        Exercice exercice = exerciceService.requireExerciceEnCours();
+        Membre membre = membreRepository.findById(membreId)
+                .orElseThrow(() -> new IllegalArgumentException("Membre avec l'id " + membreId + " n'existe pas"));
+
+        if (montant == null || montant.compareTo(BigDecimal.ZERO) <= 0) {
+            throw new IllegalArgumentException("Le montant doit être supérieur à zéro");
+        }
+        BigDecimal dette = membre.getDetteRenflouement() != null ? membre.getDetteRenflouement() : BigDecimal.ZERO;
+        if (montant.compareTo(dette) > 0) {
+            throw new IllegalArgumentException("Le montant du versement (" + montant
+                    + ") dépasse la dette de renflouement actuelle (" + dette + ")");
+        }
+
+        Versement saved = versementRepository.save(Versement.builder()
+                .montant(montant)
+                .membre(membre)
+                .exercice(exercice)
+                .raison(RaisonVersement.renflouement)
+                .statut(StatutVersement.en_attente)
+                .description("Paiement du renflouement")
+                .build());
+        log.info("[NOTIFICATION - TRESORIER] Nouveau versement de renflouement en attente pour {}. Montant: {}",
+                membre.getCouriel(), montant);
         return saved;
     }
 
@@ -275,6 +306,14 @@ public class VersementService {
 
             log.info("[NOTIFICATION - TRESORIER] Versement d'épargne d'un montant de {} accepté pour le membre {}. Épargne totale: {}. Caisse épargnes mise à jour.",
                     versement.getMontant(), membre.getCouriel(), membre.getEpargne());
+        } else if (versement.getRaison() == RaisonVersement.renflouement) {
+            // Paiement ventilé : part assistances → caisse solidarité, part fonctionnement → caisse inscription.
+            BigDecimal impute = renflouementService.appliquerPaiement(
+                    versement.getMembre(), versement.getMontant(), versement.getExercice(), "versement", versement.getId());
+            if (impute.compareTo(versement.getMontant()) != 0) {
+                throw new IllegalStateException("Le montant du versement (" + versement.getMontant()
+                        + ") dépasse la dette de renflouement restante (" + impute + ").");
+            }
         } else {
             log.info("[NOTIFICATION - TRESORIER] Versement accepté pour la raison {} (Montant: {})", versement.getRaison(), versement.getMontant());
         }

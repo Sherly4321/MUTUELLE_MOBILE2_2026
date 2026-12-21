@@ -4,5 +4,6 @@ public enum RaisonVersement {
     inscription,
     epargne,
     solidarite,
-    remboursement
+    remboursement,
+    renflouement
 }

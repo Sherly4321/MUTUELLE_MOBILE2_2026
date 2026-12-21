@@ -9,7 +9,7 @@ import type { Tone } from "../theme/tokens";
 
 export type FeatureKey =
   | "membres" | "inscriptions" | "solidarite" | "epargne" | "prets" | "remboursements" | "assistance"
-  | "sessions" | "exercices" | "renflouement" | "bilans" | "historique" | "parametres";
+  | "sessions" | "exercices" | "renflouement" | "depenses" | "bilans" | "historique" | "parametres";
 
 export interface Feature {
   key: FeatureKey;
@@ -32,7 +32,8 @@ export const FEATURES: Feature[] = [
   { key: "assistance", label: "Assistance", description: "Types d'aide et demandes", icon: "life-buoy", tone: "lavender", lot: "L9", routes: ["typesAide", "demandeAide"] },
   { key: "sessions", label: "Sessions", description: "Session active, planifiée, clôturée", icon: "calendar", tone: "blue", lot: "L5", routes: ["sessions", "sessionActive", "creerSession"] },
   { key: "exercices", label: "Exercices", description: "Ouverture et clôture", icon: "archive", tone: "peach", lot: "L6", routes: ["exercices", "exerciceEnCours"] },
-  { key: "renflouement", label: "Renflouement", description: "Calcul de fin d'exercice", icon: "refresh-cw", tone: "peach", lot: "L11", routes: ["renflouements", "calculerRenflouement"] },
+  { key: "renflouement", label: "Renflouement", description: "Parts de fin d'exercice, paiements, recouvrement", icon: "refresh-cw", tone: "peach", lot: "L11", routes: ["renflouements", "versementRenflouement"] },
+  { key: "depenses", label: "Dépenses", description: "Agapé, prime du bureau, fonctionnement", icon: "shopping-bag", tone: "lavender", lot: "L11", routes: ["depenses", "creerDepense"] },
   { key: "bilans", label: "Rapports financiers", description: "Bilans et export", icon: "bar-chart-2", tone: "lavender", lot: "L12", routes: ["bilanGlobal", "bilanExercice"] },
   { key: "historique", label: "Historique", description: "Journal des opérations", icon: "clock", tone: "mint", lot: "L16", routes: ["operations"] },
   { key: "parametres", label: "Paramètres", description: "Montants, taux, caisses", icon: "sliders", tone: "blue", lot: "L13", routes: ["parametres"] },

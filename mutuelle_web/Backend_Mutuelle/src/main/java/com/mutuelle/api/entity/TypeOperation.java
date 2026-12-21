@@ -49,8 +49,15 @@ public enum TypeOperation {
      */
     PENALITE(SensOperation.ENTREE, CaisseOperation.EPARGNE),
 
-    /** Paiement d'un renflouement de fin d'exercice, en caisse Inscription. */
-    RENFLOUEMENT(SensOperation.ENTREE, CaisseOperation.INSCRIPTION);
+    /**
+     * Paiement d'un renflouement de fin d'exercice. Le paiement est ventilé :
+     * la part « assistances » est portée en caisse Solidarité, la part
+     * « fonctionnement » en caisse Inscription (caisse précisée à l'écriture).
+     */
+    RENFLOUEMENT(SensOperation.ENTREE, CaisseOperation.INSCRIPTION),
+
+    /** Prime du bureau ou autre dépense de fonctionnement, sur la caisse Inscription. */
+    DEPENSE_FONCTIONNEMENT(SensOperation.SORTIE, CaisseOperation.INSCRIPTION);
 
     private final SensOperation sensParDefaut;
     private final CaisseOperation caisseParDefaut;

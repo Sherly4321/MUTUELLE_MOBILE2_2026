@@ -27,18 +27,11 @@ import java.util.List;
  *   <li><strong>emprunt</strong> : somme, prêt par prêt, du montant à
  *       rembourser diminué des remboursements <em>validés</em> de ce prêt —
  *       jamais la dette agrégée du membre (Contrat API API-02 §6.5) ;</li>
- *   <li><strong>renflouement</strong> : somme des écritures RENFLOUEMENT
- *       restant dues au journal.</li>
+ *   <li><strong>renflouement</strong> : reste dû des parts de renflouement.</li>
  * </ul>
  *
- * <p><strong>Écart constaté et signalé, non corrigé ici.</strong> Le schéma
- * réel ne porte aucune table de dette de renflouement : à l'ouverture d'un
- * exercice, {@code ExerciceService} ajoute la part de renflouement directement
- * à {@code dette_inscription} et à {@code dette_solidarite}. La dette de
- * renflouement propre vaut donc zéro tant que le lot L11 (table V24) n'est pas
- * livré ; ce n'est pas une valeur neutre de commodité mais le total exact des
- * renflouements enregistrés comme tels. Les deux postes qui la portent
- * aujourd'hui sont exposés séparément dans la même réponse.</p>
+ * <p>Le renflouement est calculé à la clôture de chaque exercice (V33, table
+ * {@code renflouements}) ; son reste dû est exposé séparément.</p>
  */
 @Service
 public class DettesMembreService {
@@ -110,21 +103,13 @@ public class DettesMembreService {
     }
 
     /**
-     * Dette de renflouement : écritures RENFLOUEMENT inscrites au journal pour
-     * ce membre. Vaut zéro tant que le lot L11 n'en produit aucune.
+     * Dette de renflouement : reste dû des parts calculées à la clôture des exercices
+     * (table renflouements, résumée dans membres.dette_renflouement).
      */
     private BigDecimal resteDuRenflouement(String membreId) {
-        BigDecimal paye = BigDecimal.ZERO;
-        for (var operation : operationRepository.findByMembreIdOrderByDateOperationDesc(membreId)) {
-            if (operation.getTypeOperation() == TypeOperation.RENFLOUEMENT) {
-                paye = paye.add(valeur(operation.getMontant()));
-            }
-        }
-        // Le montant dû provient de la table de renflouement du lot L11 ; tant
-        // qu'elle n'existe pas, aucun dû n'est enregistré et le reste est nul.
-        BigDecimal du = BigDecimal.ZERO;
-        BigDecimal reste = du.subtract(paye);
-        return reste.compareTo(BigDecimal.ZERO) > 0 ? reste : BigDecimal.ZERO;
+        return membreRepository.findById(membreId)
+                .map(m -> valeur(m.getDetteRenflouement()))
+                .orElse(BigDecimal.ZERO);
     }
 
     private static BigDecimal valeur(BigDecimal montant) {

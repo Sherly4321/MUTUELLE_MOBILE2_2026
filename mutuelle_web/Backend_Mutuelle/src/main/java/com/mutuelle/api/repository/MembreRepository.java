@@ -40,8 +40,9 @@ public interface MembreRepository extends JpaRepository<Membre, String> {
                 m.solidaritePayee = CASE WHEN m.detteSolidarite > 0 THEN false ELSE m.solidaritePayee END,
                 m.inscriptionPayee = CASE WHEN m.detteInscription > 0 THEN false ELSE m.inscriptionPayee END,
                 m.etat = CASE
-                    WHEN m.detteSolidarite >= 250000 THEN 'Inactif'
-                    WHEN m.detteSolidarite > 0 THEN 'non a jour'
+                    WHEN m.actif = false THEN 'Inactif'
+                    WHEN m.detteSolidarite + m.detteRenflouement > 200000 THEN 'Inactif'
+                    WHEN m.detteSolidarite + m.detteRenflouement > 0 THEN 'non a jour'
                     ELSE 'a jour'
                 END
             """)

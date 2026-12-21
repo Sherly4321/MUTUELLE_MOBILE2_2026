@@ -10,6 +10,7 @@ import com.mutuelle.api.service.MembreService;
 import com.mutuelle.api.service.PasswordService;
 import com.mutuelle.api.service.VersementService;
 import com.mutuelle.api.service.SortieService;
+import com.mutuelle.api.service.InteretService;
 import com.mutuelle.api.repository.SortieRepository;
 import com.mutuelle.api.dto.EligibilityResponse;
 import com.mutuelle.api.dto.SoldeTotalResponse;
@@ -57,6 +58,9 @@ class ApiApplicationTests {
 
     @Autowired
     private SortieService sortieService;
+
+    @Autowired
+    private InteretService interetService;
 
     @Autowired
     private SortieRepository sortieRepository;
@@ -126,6 +130,22 @@ class ApiApplicationTests {
                 .save(ParametresAide.builder().typeAide("mariage").montant(new BigDecimal("50000.00")).build());
     }
 
+    /** Donne au membre une dette d'inscription héritée de l'ancienne règle (flux de versement d'inscription). */
+    private void detteInscriptionHeritee(Membre membre, String montant) {
+        Membre m = membreRepository.findById(membre.getId()).orElseThrow();
+        m.setDetteInscription(new BigDecimal(montant));
+        m.setInscriptionPayee(false);
+        membreRepository.save(m);
+    }
+
+    /** Solde la solidarité du membre (150 000 dus dès l'inscription). */
+    private Membre solidariteSoldee(Membre membre) {
+        Membre m = membreRepository.findById(membre.getId()).orElseThrow();
+        m.setDetteSolidarite(BigDecimal.ZERO);
+        m.setSolidaritePayee(true);
+        return membreRepository.save(m);
+    }
+
     /** Ouvre un exercice et attribue les dettes aux membres déjà enregistrés. */
     private Exercice ouvrirExercicePourTests() {
         ExerciceCreationResponse response = exerciceService.ouvrirExercice(false);
@@ -184,6 +204,9 @@ class ApiApplicationTests {
                 .build();
 
         Membre membre = membreService.enregistrerMembre(request);
+        assertEquals(0, membre.getDetteSolidarite().compareTo(new BigDecimal("150000.00")),
+                "La solidarité (150 000) est due dès l'inscription");
+        solidariteSoldee(membre);
         Membre desactive = membreService.desactiverMembre(membre.getId());
 
         assertFalse(desactive.getActif());
@@ -253,6 +276,7 @@ class ApiApplicationTests {
 
         Membre membre = membreService.enregistrerMembre(request);
         ouvrirExercicePourTests();
+        detteInscriptionHeritee(membre, "50000.00");
 
         // Tenter de payer 40000 au lieu de 50000 doit lancer une exception
         assertThrows(IllegalArgumentException.class, () -> {
@@ -272,6 +296,7 @@ class ApiApplicationTests {
 
         Membre membre = membreService.enregistrerMembre(request);
         ouvrirExercicePourTests();
+        detteInscriptionHeritee(membre, "750000.00");
 
         Versement versement = versementService.demanderInscription(membre.getId(), new BigDecimal("750000.00"));
 
@@ -294,6 +319,7 @@ class ApiApplicationTests {
 
         Membre membre = membreService.enregistrerMembre(request);
         ouvrirExercicePourTests();
+        detteInscriptionHeritee(membre, "750000.00");
 
         Versement versement = versementService.demanderInscription(membre.getId(), new BigDecimal("750000.00"));
 
@@ -327,6 +353,7 @@ class ApiApplicationTests {
 
         Membre membre = membreService.enregistrerMembre(request);
         ouvrirExercicePourTests();
+        detteInscriptionHeritee(membre, "750000.00");
 
         Versement versement = versementService.demanderInscription(membre.getId(), new BigDecimal("750000.00"));
 
@@ -475,22 +502,26 @@ class ApiApplicationTests {
 
         Membre membre = membreService.enregistrerMembre(request);
 
-        // Sans dette, le membre est « a jour »
-        assertEquals("a jour", membre.getEtat());
+        // Solidarité de 150 000 due dès l'inscription : « non a jour »
+        assertEquals("non a jour", membre.getEtat());
 
-        // Mettre dette_solidarite >= 250000.00
-        membre.setDetteSolidarite(new BigDecimal("250000.00"));
-        Membre membreInactif = membreRepository.save(membre);
+        // 200 000 tout juste : pas encore inactif (seuil strictement supérieur)
+        membre.setDetteSolidarite(new BigDecimal("150000.00"));
+        membre.setDetteRenflouement(new BigDecimal("50000.00"));
+        Membre m200 = membreRepository.save(membre);
+        assertEquals("non a jour", m200.getEtat());
+
+        // 200 001 : inscription caduque
+        m200.setDetteRenflouement(new BigDecimal("50001.00"));
+        Membre membreInactif = membreRepository.save(m200);
         assertEquals("Inactif", membreInactif.getEtat());
+        assertNotNull(membreInactif.getMessageEtat());
 
-        // Mettre dette_solidarite à 100.00 (strictement positif, < 250000.00)
-        membreInactif.setDetteSolidarite(new BigDecimal("100.00"));
-        Membre membreNonAJour = membreRepository.save(membreInactif);
-        assertEquals("non a jour", membreNonAJour.getEtat());
-
-        // Mettre dette_solidarite à 0.00
-        membreNonAJour.setDetteSolidarite(BigDecimal.ZERO);
-        Membre membreAJour = membreRepository.save(membreNonAJour);
+        // L'emprunt ne compte pas dans le seuil
+        membreInactif.setDetteSolidarite(BigDecimal.ZERO);
+        membreInactif.setDetteRenflouement(BigDecimal.ZERO);
+        membreInactif.setDette(new BigDecimal("500000.00"));
+        Membre membreAJour = membreRepository.save(membreInactif);
         assertEquals("a jour", membreAJour.getEtat());
     }
 
@@ -671,18 +702,24 @@ class ApiApplicationTests {
         assertEquals("non rembourse", pretEnregistre.getStatut());
         assertNotNull(pretEnregistre.getDateEcheance());
 
-        // Vérifier la répartition des intérêts :
-        // Epargne Anne = 20000, Epargne Paul = 10000. Total = 30000.
-        // Part Anne = 20000/30000 = 2/3. Part Paul = 10000/30000 = 1/3.
-        // Intérêts accumulés Anne = 1200 * (2/3) = 800 FCFA
-        // Intérêts accumulés Paul = 1200 * (1/3) = 400 FCFA
+        // Conditions figées sur le prêt : 3 % retenus, 38 800 remis, 40 000 à rembourser
+        assertEquals(0, pretEnregistre.getTauxInteret().compareTo(new BigDecimal("0.03")));
+        assertEquals(0, pretEnregistre.getInteretRetenu().compareTo(new BigDecimal("1200")));
+        assertEquals(0, pretEnregistre.getMontantRemis().compareTo(new BigDecimal("38800")));
+
+        // Les intérêts ne sont plus répartis immédiatement : ils attendent la fin du mois
+        assertEquals(0, paramsFin.getInteretsARepartir().compareTo(new BigDecimal("1200")));
+        assertEquals(0, membreRepository.findById(membreAnne.getId()).orElseThrow().getInteret().compareTo(BigDecimal.ZERO));
+
+        // Répartition mensuelle : Anne 20 000, Paul 10 000, Aline 10 000 (elle épargne aussi) → total 40 000
+        interetService.repartir(java.time.YearMonth.of(2026, 1));
         Membre anneApres = membreRepository.findById(membreAnne.getId()).orElseThrow();
         Membre paulApres = membreRepository.findById(membrePaul.getId()).orElseThrow();
         Membre alineApres = membreRepository.findById(membreAline.getId()).orElseThrow();
-
-        assertEquals(0, anneApres.getInteret().compareTo(new BigDecimal("800.00")));
-        assertEquals(0, paulApres.getInteret().compareTo(new BigDecimal("400.00")));
-        assertEquals(0, alineApres.getInteret().compareTo(BigDecimal.ZERO)); // L'emprunteur n'obtient rien
+        assertEquals(0, anneApres.getInteret().compareTo(new BigDecimal("600")));
+        assertEquals(0, anneApres.getEpargne().compareTo(new BigDecimal("20600")));
+        assertEquals(0, paulApres.getInteret().compareTo(new BigDecimal("300")));
+        assertEquals(0, alineApres.getInteret().compareTo(new BigDecimal("300")));
 
         // 10. Tester qu'Aline ne peut plus demander un prêt car elle a un prêt non
         // remboursé
@@ -710,7 +747,8 @@ class ApiApplicationTests {
         SoldeTotalResponse soldeStart = sortieService.obtenirSoldeTotal(membre.getId());
         assertEquals(0, soldeStart.getEpargne().compareTo(new BigDecimal("20000.00")));
         assertEquals(0, soldeStart.getInteret().compareTo(new BigDecimal("5000.00")));
-        assertEquals(0, soldeStart.getSoldeTotal().compareTo(new BigDecimal("25000.00")));
+        // Les intérêts sont capitalisés dans l'épargne : le solde total est l'épargne
+        assertEquals(0, soldeStart.getSoldeTotal().compareTo(new BigDecimal("20000.00")));
 
         // 2. Essayer de retirer 30 000 FCFA -> doit échouer (dépasse épargne de 20 000)
         assertThrows(IllegalStateException.class, () -> {
@@ -756,7 +794,7 @@ class ApiApplicationTests {
 
         // Vérifier solde total final
         SoldeTotalResponse soldeFin = sortieService.obtenirSoldeTotal(membre.getId());
-        assertEquals(0, soldeFin.getSoldeTotal().compareTo(new BigDecimal("12500.00")));
+        assertEquals(0, soldeFin.getSoldeTotal().compareTo(new BigDecimal("10000.00")));
     }
 
     @Test
@@ -866,19 +904,15 @@ class ApiApplicationTests {
         assertNotNull(openResp.getExercice());
         assertEquals("en cours", openResp.getExercice().getStatut());
 
-        // Inscription : (45000 × 12) + 60000 + 150000 = 750000
-        // Solidarité : 150000 × 1 − caisse 0 = 150000
-        assertEquals(0, openResp.getPartSolidarite().compareTo(new BigDecimal("150000")));
-        assertEquals(0, openResp.getPartInscription().compareTo(new BigDecimal("750000")));
-        assertEquals(0, openResp.getMontantRenflouementInscription().compareTo(new BigDecimal("750000")));
-        assertEquals(0, openResp.getMontantRenflouementSolidarite().compareTo(new BigDecimal("150000")));
+        // Le renflouement n'est plus calculé à l'ouverture (il l'est à la clôture)
+        assertEquals(0, openResp.getPartSolidarite().compareTo(BigDecimal.ZERO));
+        assertEquals(0, openResp.getPartInscription().compareTo(BigDecimal.ZERO));
         assertEquals(1L, openResp.getNbMembresActifs());
 
-        // Vérifier dette membre mise à jour et état passe à "non a jour"
         Membre membreApresOuverture = membreRepository.findById(membre.getId()).orElseThrow();
-        assertEquals(0, membreApresOuverture.getDetteSolidarite().compareTo(new BigDecimal("150000")));
-        assertEquals(0, membreApresOuverture.getDetteInscription().compareTo(new BigDecimal("750000")));
-        assertEquals("non a jour", membreApresOuverture.getEtat());
+        assertEquals(0, membreApresOuverture.getDetteSolidarite().compareTo(BigDecimal.ZERO));
+        assertEquals(0, membreApresOuverture.getDetteInscription().compareTo(BigDecimal.ZERO));
+        assertEquals("a jour", membreApresOuverture.getEtat());
 
         // 4. Tenter d'ouvrir un autre exercice (doit échouer)
         assertThrows(IllegalStateException.class, () -> {
@@ -946,35 +980,6 @@ class ApiApplicationTests {
         ExerciceCreationResponse forceOpenResp = exerciceService.ouvrirExercice(true);
         assertNotNull(forceOpenResp.getExercice());
         assertEquals("en cours", forceOpenResp.getExercice().getStatut());
-    }
-
-    @Test
-    void testRenflouementSolidariteDeduitSoldeCaisse() {
-        Membre membre = Membre.builder()
-                .nom("Nganhou")
-                .prenom("Jean")
-                .couriel("jean.nganhou.test@univ-yaounde1.cm")
-                .telephone("677222333")
-                .motDePasse("MonMot2Passe!")
-                .compteVerifie(true)
-                .detteSolidarite(BigDecimal.ZERO)
-                .detteInscription(BigDecimal.ZERO)
-                .etat("a jour")
-                .build();
-        membreRepository.save(membre);
-
-        ParametresGeneraux params = parametresGenerauxRepository.findBySingletonGuard((byte) 1).orElseThrow();
-        params.setCaisseSolidarites(new BigDecimal("40000.00"));
-        parametresGenerauxRepository.save(params);
-
-        ExerciceCreationResponse openResp = exerciceService.ouvrirExercice(false);
-
-        // cible = 150000 × 1 ; à renflouer = 150000 − 40000 = 110000
-        assertEquals(0, openResp.getMontantRenflouementSolidarite().compareTo(new BigDecimal("110000")));
-        assertEquals(0, openResp.getPartSolidarite().compareTo(new BigDecimal("110000")));
-
-        Membre apres = membreRepository.findById(membre.getId()).orElseThrow();
-        assertEquals(0, apres.getDetteSolidarite().compareTo(new BigDecimal("110000")));
     }
 
     @Test
@@ -1092,19 +1097,18 @@ class ApiApplicationTests {
         // 6. Tester l'application de la pénalité sur le prêt en retard (doit réussir)
         remboursementService.appliquerPenalite(pretEnRetard.getId());
 
-        // Vérifications
-        // Pénalité fixe = 15 000
-        // Intérêts = 10 000 * 0.03 = 300
-        // Total pénalité = 15 300
-        // Épargne attendue = 50 000 - 15 300 = 34 700
+        // Vérifications (règle actuelle) : la pénalité fixe s'ajoute au montant à rembourser
+        // et à la dette du membre ; l'épargne et la caisse ne bougent pas.
         Membre updatedMembre = membreRepository.findById(membre.getId()).orElseThrow();
-        assertEquals(0, new BigDecimal("34700.00").compareTo(updatedMembre.getEpargne()));
+        assertEquals(0, new BigDecimal("50000.00").compareTo(updatedMembre.getEpargne()));
+        assertEquals(0, new BigDecimal("25000.00").compareTo(updatedMembre.getDette()));
+        Pret pretPenalise = pretRepository.findById(pretEnRetard.getId()).orElseThrow();
+        assertEquals(0, new BigDecimal("25300.00").compareTo(pretPenalise.getMontantARembourser()));
 
-        // Caisse épargnes attendue = 100 000 - 15 300 = 84 700
         ParametresGeneraux updatedParams = parametresGenerauxRepository.findById(params.getId()).orElseThrow();
-        assertEquals(0, new BigDecimal("84700.00").compareTo(updatedParams.getCaisseEpargnes()));
+        assertEquals(0, new BigDecimal("100000.00").compareTo(updatedParams.getCaisseEpargnes()));
 
-        // 7. Tester l'application de la pénalité avec solde insuffisant (doit échouer)
+        // 7. Une seconde application immédiate est refusée (aucune nouvelle pénalité due)
         updatedMembre.setEpargne(new BigDecimal("5000.00"));
         membreRepository.save(updatedMembre);
 

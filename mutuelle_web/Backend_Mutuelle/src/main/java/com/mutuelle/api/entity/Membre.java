@@ -75,6 +75,15 @@ public class Membre {
     @Builder.Default
     private BigDecimal detteInscription = BigDecimal.ZERO;
 
+    /** Reste dû de renflouement (somme des restes de la table renflouements). */
+    @Column(name = "dette_renflouement", nullable = false, precision = 15, scale = 2)
+    @Builder.Default
+    private BigDecimal detteRenflouement = BigDecimal.ZERO;
+
+    /** Montant d'inscription en vigueur au moment de l'adhésion (non rétroactif). */
+    @Column(name = "montant_inscription_applique", precision = 15, scale = 2)
+    private BigDecimal montantInscriptionApplique;
+
     @Column(name = "epargne", nullable = false, precision = 15, scale = 2)
     @Builder.Default
     private BigDecimal epargne = BigDecimal.ZERO;
@@ -113,6 +122,13 @@ public class Membre {
     @Column(name = "date_derniere_connexion", nullable = false)
     private LocalDateTime dateDerniereConnexion;
 
+    /** Seuil d'inactivité (« inscription caduque ») : dette strictement supérieure à ce montant. */
+    public static final BigDecimal SEUIL_INACTIVITE = new BigDecimal("200000.00");
+
+    /**
+     * État calculé à partir des dettes de solidarité et de renflouement (l'emprunt n'en fait pas partie) :
+     * aucune dette → « a jour » ; dette &gt; 200 000 → « Inactif » ; sinon « non a jour ».
+     */
     @PrePersist
     @PreUpdate
     public void mettreAJourEtat() {
@@ -120,16 +136,28 @@ public class Membre {
             this.etat = "Inactif";
             return;
         }
-        BigDecimal dette = this.detteSolidarite;
-        if (dette == null) {
-            dette = BigDecimal.ZERO;
-        }
-        if (dette.compareTo(new BigDecimal("250000.00")) >= 0) {
+        BigDecimal dette = getDetteSolidariteEtRenflouement();
+        if (dette.compareTo(SEUIL_INACTIVITE) > 0) {
             this.etat = "Inactif";
         } else if (dette.compareTo(BigDecimal.ZERO) > 0) {
             this.etat = "non a jour";
         } else {
             this.etat = "a jour";
         }
+    }
+
+    /** Dette de solidarité + dette de renflouement (critère « à jour » de la réunion). */
+    @com.fasterxml.jackson.annotation.JsonIgnore
+    public BigDecimal getDetteSolidariteEtRenflouement() {
+        BigDecimal s = this.detteSolidarite != null ? this.detteSolidarite : BigDecimal.ZERO;
+        BigDecimal r = this.detteRenflouement != null ? this.detteRenflouement : BigDecimal.ZERO;
+        return s.add(r);
+    }
+
+    /** Message affiché à un membre en « inscription caduque ». */
+    public String getMessageEtat() {
+        return "Inactif".equals(this.etat)
+                ? "Votre inscription est caduque. Contactez l'administrateur pour régler vos dettes."
+                : null;
     }
 }

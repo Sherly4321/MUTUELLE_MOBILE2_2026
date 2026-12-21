@@ -6,11 +6,11 @@ import {
 } from "../../components/ui";
 import { Page } from "../../components/layout/Page";
 import { COLORS, TYPOGRAPHY } from "../../theme/tokens";
-import { bilansApi, membresApi, pretsApi, sortiesApi } from "../../services/api";
+import { bilansApi, membresApi, parametresApi, pretsApi, sortiesApi } from "../../services/api";
 import { MemberPicker, parseAmount, useMembres, useOperation } from "../common";
 import { SortiesPanel } from "./SortiesPanel";
 import type { Pret } from "../../types";
-import { STATUT_REMBOURSEMENT_LABELS, amount, date, dateTime, fcfa, fullName } from "../../utils/format";
+import { STATUT_REMBOURSEMENT_LABELS, amount, date, dateTime, fcfa, fullName, percent } from "../../utils/format";
 
 /**
  * Emprunts (L7) : GET /api/prets, GET /api/membres/{id}/eligible-pret, POST /api/sorties/demande-pret,
@@ -78,12 +78,15 @@ const PretDetail: React.FC<{ pret: Pret; onClose: () => void; canWrite: boolean;
   const r = useQuery({ queryKey: ["remboursements", "pret", pret.id], queryFn: () => pretsApi.remboursements(pret.id) });
   return (
     <Modal visible title={`Emprunt de ${fullName(pret.membre)}`} onClose={onClose}>
-      <KeyValue label="Montant accordé" value={fcfa(pret.montant)} strong />
-      <KeyValue label="Montant à rembourser" value={fcfa(pret.montantARembourser)} />
+      <KeyValue label="Montant emprunté" value={fcfa(pret.montant)} strong />
+      <KeyValue label={`Intérêt retenu à l'octroi (${percent(pret.tauxInteret)})`} value={fcfa(pret.interetRetenu)} />
+      <KeyValue label="Montant remis au membre" value={fcfa(pret.montantRemis)} />
+      <KeyValue label="Montant à rembourser" value={fcfa(pret.montantARembourser)} strong />
       <KeyValue label="Date du prêt" value={date(pret.datePret)} />
       <KeyValue label="Échéance" value={date(pret.dateEcheance)} />
       <KeyValue label="Statut" value={pret.statut === "rembourse" ? "Remboursé" : "En cours"} />
       <KeyValue label="Pénalités de retard" value={pret.penalitesAppliquees ? `${pret.penalitesAppliquees} (dernière le ${date(pret.dateDernierePenalite)})` : "Aucune"} />
+      <Text style={styles.muted}>Après l'échéance, une pénalité de retard s'ajoute au montant à rembourser, puis tous les 3 mois tant que l'emprunt n'est pas remboursé.</Text>
       <Text style={styles.section}>Remboursements de ce prêt</Text>
       {r.isLoading ? <Text style={styles.muted}>Chargement…</Text> : (r.data ?? []).length === 0 ? <Text style={styles.muted}>Aucun remboursement enregistré.</Text> :
         (r.data ?? []).map((x) => <KeyValue key={x.id} label={dateTime(x.dateRemboursement)} value={`${fcfa(x.montant)} · ${STATUT_REMBOURSEMENT_LABELS[x.statut ?? ""] ?? x.statut ?? ""}`} />)}
@@ -98,6 +101,11 @@ const DemandePretForm: React.FC<{ onClose: () => void; onSubmit: (mid: string, m
   const [raw, setRaw] = useState("");
   const [err, setErr] = useState<string | null>(null);
   const elig = useQuery({ queryKey: ["eligible-pret", mid], queryFn: () => membresApi.eligibilitePret(mid), enabled: !!mid, retry: 0 });
+  const params = useQuery({ queryKey: ["parametres"], queryFn: parametresApi.lire });
+  const saisi = parseAmount(raw);
+  const taux = params.data?.tauxInteretEmprunts;
+  // Aperçu d'affichage, sur la règle du serveur (intérêt = montant × taux, arrondi à l'unité inférieure).
+  const retenu = saisi !== null && taux != null ? Math.floor(saisi * taux) : null;
   const submit = () => {
     const n = parseAmount(raw);
     if (!mid) return setErr("Choisissez un membre.");
@@ -120,6 +128,15 @@ const DemandePretForm: React.FC<{ onClose: () => void; onSubmit: (mid: string, m
         </InfoBox>
       ) : null}
       <TextField label="Montant demandé (FCFA)" value={raw} onChangeText={setRaw} keyboardType="numeric" placeholder="Ex. 500000" error={err} />
+      {saisi !== null && retenu !== null ? (
+        <InfoBox>
+          <KeyValue label="Montant demandé" value={fcfa(saisi)} />
+          <KeyValue label={`Retenu à l'octroi (${percent(taux)})`} value={fcfa(retenu)} />
+          <KeyValue label="Montant remis au membre" value={fcfa(saisi - retenu)} strong />
+          <KeyValue label="Montant à rembourser" value={fcfa(saisi)} strong />
+          <Text style={styles.muted}>Durée : {params.data?.dureeMaximaleEmprunt ?? 3} mois. Ensuite, pénalité de {fcfa(params.data?.montantPenaliteRetard)} tous les 3 mois.</Text>
+        </InfoBox>
+      ) : null}
       <Button title="Vérifier" iconRight="arrow-up-right" onPress={submit} fullWidth style={{ marginTop: 22 }} disabled={elig.data?.eligible === false} />
     </Modal>
   );

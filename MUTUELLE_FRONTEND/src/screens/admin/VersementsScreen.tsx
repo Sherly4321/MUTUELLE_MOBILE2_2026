@@ -6,14 +6,16 @@ import {
 } from "../../components/ui";
 import { Page } from "../../components/layout/Page";
 import { COLORS, TYPOGRAPHY } from "../../theme/tokens";
-import { parametresApi, sortiesApi, versementsApi } from "../../services/api";
+import { interetsApi, parametresApi, sortiesApi, versementsApi } from "../../services/api";
 import { MemberPicker, parseAmount, useMembres, useOperation } from "../common";
 import { SortiesPanel } from "./SortiesPanel";
 import type { RaisonVersement, Versement } from "../../types";
 import { STATUT_VERSEMENT_LABELS, amount, dateTime, fcfa, fullName } from "../../utils/format";
 import type { IconName } from "../../components/ui/Icon";
 
-const CONFIG: Record<RaisonVersement, { title: string; eyebrow: string; subtitle: string; caisse: "caisseInscriptions" | "caisseSolidarites" | "caisseEpargnes"; caisseLabel: string; action: string; icon: IconName; hint: (p?: { montantInscription: number; montantSolidarite: number }) => string | undefined }> = {
+type RaisonGeree = Exclude<RaisonVersement, "renflouement">;
+
+const CONFIG: Record<RaisonGeree, { title: string; eyebrow: string; subtitle: string; caisse: "caisseInscriptions" | "caisseSolidarites" | "caisseEpargnes"; caisseLabel: string; action: string; icon: IconName; hint: (p?: { montantInscription: number; montantSolidarite: number }) => string | undefined }> = {
   inscription: { title: "Inscriptions", eyebrow: "ADHÉSIONS", subtitle: "Enregistrez et validez les frais d'adhésion.", caisse: "caisseInscriptions", caisseLabel: "Caisse Inscription", action: "Enregistrer une inscription", icon: "user-plus", hint: (p) => p ? `Montant d'inscription en vigueur : ${fcfa(p.montantInscription)}` : undefined },
   solidarite: { title: "Solidarité", eyebrow: "LA SOLIDARITÉ AU CŒUR DE NOTRE COMMUNAUTÉ", subtitle: "Cotisations de solidarité, payables en une ou plusieurs tranches.", caisse: "caisseSolidarites", caisseLabel: "Fonds de solidarité", action: "Enregistrer une tranche", icon: "heart", hint: (p) => p ? `Montant de solidarité en vigueur : ${fcfa(p.montantSolidarite)}` : undefined },
   epargne: { title: "Épargne", eyebrow: "GESTION DE LA MUTUELLE", subtitle: "Suivez les dépôts, les retraits et l'épargne de la communauté.", caisse: "caisseEpargnes", caisseLabel: "Épargne collective", action: "Enregistrer un dépôt", icon: "briefcase", hint: () => undefined },
@@ -24,7 +26,7 @@ const CONFIG: Record<RaisonVersement, { title: string; eyebrow: string; subtitle
  * GET /api/versements?raison=…, GET /api/versements/en-attente, POST /api/versements/{raison},
  * POST /api/versements/{id}/accepter|refuser ; épargne : POST /api/sorties/demande-retrait.
  */
-export default function VersementsScreen({ raison, breadcrumb }: { raison: RaisonVersement; breadcrumb: string[] }) {
+export default function VersementsScreen({ raison, breadcrumb }: { raison: RaisonGeree; breadcrumb: string[] }) {
   const cfg = CONFIG[raison];
   const params = useQuery({ queryKey: ["parametres"], queryFn: parametresApi.lire });
   const list = useQuery({ queryKey: ["versements", raison], queryFn: () => versementsApi.lister(raison) });
@@ -75,6 +77,8 @@ export default function VersementsScreen({ raison, breadcrumb }: { raison: Raiso
         </AsyncContent>
       </Panel>
 
+      {raison === "epargne" ? <InteretsPanel /> : null}
+
       {raison === "epargne" ? <SortiesPanel title="Retraits d'épargne" subtitle="Demandes de retrait et décisions." filter={(s) => s.raison === "retrait"} /> : null}
 
       {sel ? (
@@ -117,6 +121,38 @@ export default function VersementsScreen({ raison, breadcrumb }: { raison: Raiso
     </Page>
   );
 }
+
+/**
+ * Intérêts de l'épargne (réunion §3.7) : les 3 % retenus sur les emprunts sont répartis chaque mois entre
+ * les épargnants, au prorata ; l'intérêt est ajouté à l'épargne (capitalisé). Seule la partie entière est
+ * créditée, le reste demeure dans la caisse d'épargne. La répartition est aussi automatique chaque jour.
+ */
+const InteretsPanel: React.FC = () => {
+  const q = useQuery({ queryKey: ["interets"], queryFn: interetsApi.etat });
+  const op = useOperation();
+  const reps = q.data?.repartitions ?? [];
+  return (
+    <Panel style={{ marginTop: 16 }}>
+      <PanelHeading title="Intérêts de l'épargne" subtitle={`En attente de répartition : ${fcfa(q.data?.interetsARepartir)}`}
+        right={op.canWrite ? <Button title="Répartir le mois écoulé" icon="percent" variant="secondary" onPress={() => op.ask({
+          title: "Répartir les intérêts", message: "Les intérêts en attente sont répartis entre les épargnants, au prorata de leur épargne. Un mois n'est jamais réparti deux fois.",
+          run: interetsApi.repartir, success: "Intérêts répartis" })} /> : undefined} />
+      <AsyncContent isLoading={q.isLoading} error={q.error} onRetry={() => q.refetch()} isEmpty={reps.length === 0} emptyTitle="Aucune répartition pour le moment">
+        <DataTable
+          rows={reps} keyOf={(r) => r.id}
+          columns={[
+            { key: "m", title: "Mois", flex: 1, render: (r) => r.mois },
+            { key: "t", title: "À répartir", flex: 1, align: "right", render: (r) => <AmountText text={amount(r.montant)} /> },
+            { key: "d", title: "Distribué", flex: 1, align: "right", render: (r) => <AmountText text={amount(r.distribue)} direction="in" /> },
+            { key: "r", title: "Reste en caisse", flex: 1, align: "right", render: (r) => <AmountText text={amount(r.reliquat)} /> },
+            { key: "n", title: "Épargnants", flex: 0.8, align: "right", render: (r) => String(r.nbBeneficiaires) },
+          ]}
+        />
+      </AsyncContent>
+      {op.element}
+    </Panel>
+  );
+};
 
 /** Formulaire membre + montant (validation de saisie uniquement ; les règles sont vérifiées par le serveur). */
 export const AmountForm: React.FC<{ title: string; hint?: string; onClose: () => void; onSubmit: (membreId: string, montant: number, nom: string) => void; amountLabel?: string }> = ({ title, hint, onClose, onSubmit, amountLabel = "Montant (FCFA)" }) => {

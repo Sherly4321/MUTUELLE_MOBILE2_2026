@@ -109,6 +109,11 @@ public class ParametresGeneraux {
     @Builder.Default
     private BigDecimal caisseEpargnes = BigDecimal.ZERO;
 
+    /** Intérêts retenus sur les emprunts, en attente de la répartition mensuelle. */
+    @Column(name = "interets_a_repartir", nullable = false, precision = 15, scale = 2)
+    @Builder.Default
+    private BigDecimal interetsARepartir = BigDecimal.ZERO;
+
     @Column(name = "singleton_guard", nullable = false, unique = true)
     @Builder.Default
     private Byte singletonGuard = 1;

@@ -66,6 +66,29 @@ public class JournalOperationService {
                                  String referenceId,
                                  String parenteId,
                                  String libelle) {
+        return enregistrerDansCaisse(type, null, montant, membre, exercice, sessionId,
+                referenceType, referenceId, parenteId, libelle);
+    }
+
+    /**
+     * Comme {@link #enregistrer(TypeOperation, BigDecimal, Membre, Exercice, String, String, String, String, String)},
+     * mais en précisant la caisse mouvementée lorsqu'elle diffère de la caisse par
+     * défaut du type (ventilation d'un renflouement entre Solidarité et Inscription,
+     * recouvrement d'une dette sur l'épargne).
+     *
+     * @param caisse caisse mouvementée, ou {@code null} pour la caisse par défaut du type
+     */
+    @Transactional(propagation = Propagation.REQUIRED)
+    public Operation enregistrerDansCaisse(TypeOperation type,
+                                           CaisseOperation caisse,
+                                           BigDecimal montant,
+                                           Membre membre,
+                                           Exercice exercice,
+                                           String sessionId,
+                                           String referenceType,
+                                           String referenceId,
+                                           String parenteId,
+                                           String libelle) {
 
         if (type == null) {
             throw new IllegalArgumentException("Le type d'opération est obligatoire pour écrire au journal.");
@@ -92,7 +115,7 @@ public class JournalOperationService {
                 .id(UUID.randomUUID().toString())
                 .typeOperation(type)
                 .sens(type.getSensParDefaut())
-                .caisse(type.getCaisseParDefaut())
+                .caisse(caisse != null ? caisse : type.getCaisseParDefaut())
                 .montant(montant)
                 .membre(membre)
                 .exercice(exercice)

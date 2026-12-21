@@ -1,0 +1,327 @@
+package com.mutuelle.api;
+
+import com.mutuelle.api.dto.CreateMembreRequest;
+import com.mutuelle.api.dto.EligibilityResponse;
+import com.mutuelle.api.entity.*;
+import com.mutuelle.api.repository.*;
+import com.mutuelle.api.service.*;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+
+import java.math.BigDecimal;
+import java.time.LocalDateTime;
+import java.time.YearMonth;
+import java.util.List;
+import java.util.UUID;
+
+import static org.junit.jupiter.api.Assertions.*;
+
+/**
+ * Règles décidées pendant la réunion avec l'enseignante (Bilan des modifications, lot 1) :
+ * dépenses de fonctionnement, renflouement ventilé, intérêts mensuels capitalisés,
+ * éligibilité à l'aide, recouvrement sur l'épargne, paramètres non rétroactifs,
+ * date de fin d'exercice.
+ */
+@SpringBootTest
+class ReglesReunionTests {
+
+    @Autowired private ParametresGenerauxRepository parametresRepository;
+    @Autowired private ParametresAideRepository parametresAideRepository;
+    @Autowired private MembreRepository membreRepository;
+    @Autowired private VersementRepository versementRepository;
+    @Autowired private SortieRepository sortieRepository;
+    @Autowired private PretRepository pretRepository;
+    @Autowired private RemboursementRepository remboursementRepository;
+    @Autowired private ExerciceRepository exerciceRepository;
+    @Autowired private OperationRepository operationRepository;
+    @Autowired private RenflouementRepository renflouementRepository;
+    @Autowired private DepenseRepository depenseRepository;
+    @Autowired private RepartitionInteretRepository repartitionRepository;
+
+    @Autowired private MembreService membreService;
+    @Autowired private VersementService versementService;
+    @Autowired private SortieService sortieService;
+    @Autowired private ExerciceService exerciceService;
+    @Autowired private DepenseService depenseService;
+    @Autowired private RenflouementService renflouementService;
+    @Autowired private InteretService interetService;
+    @Autowired private RecouvrementService recouvrementService;
+    @Autowired private ParametresGenerauxService parametresService;
+    @Autowired private DettesMembreService dettesMembreService;
+    @Autowired private SimulationClock horloge;
+
+    private int compteur = 0;
+
+    @BeforeEach
+    void setUp() {
+        nettoyer();
+        parametresRepository.save(ParametresGeneraux.builder()
+                .montantInscription(new BigDecimal("50000.00"))
+                .montantSolidarite(new BigDecimal("150000.00"))
+                .tauxInteretEmprunts(new BigDecimal("0.0300"))
+                .montantPenaliteRetard(new BigDecimal("15000.00"))
+                .facteurEmprunt(5)
+                .caisseInscriptions(new BigDecimal("500000.00"))
+                .caisseSolidarites(new BigDecimal("500000.00"))
+                .caisseEpargnes(new BigDecimal("500000.00"))
+                .singletonGuard((byte) 1)
+                .build());
+        parametresAideRepository.save(ParametresAide.builder().typeAide("maladie").montant(new BigDecimal("100000.00")).build());
+    }
+
+    @AfterEach
+    void nettoyer() {
+        horloge.reset();
+        operationRepository.deleteAll();
+        renflouementRepository.deleteAll();
+        depenseRepository.deleteAll();
+        repartitionRepository.deleteAll();
+        remboursementRepository.deleteAll();
+        pretRepository.deleteAll();
+        sortieRepository.deleteAll();
+        versementRepository.deleteAll();
+        membreRepository.deleteAll();
+        parametresRepository.deleteAll();
+        parametresAideRepository.deleteAll();
+        exerciceRepository.deleteAll();
+    }
+
+    /** Membre à jour (solidarité soldée), avec l'épargne donnée. */
+    private Membre membreAJour(String epargne) {
+        compteur++;
+        Membre m = membreService.enregistrerMembre(CreateMembreRequest.builder()
+                .nom("Membre" + compteur).prenom("Test")
+                .couriel("membre" + compteur + "." + UUID.randomUUID().toString().substring(0, 6) + "@test.cm")
+                .telephone("6770000" + String.format("%02d", compteur))
+                .build());
+        m = membreRepository.findById(m.getId()).orElseThrow();
+        m.setDetteSolidarite(BigDecimal.ZERO);
+        m.setSolidaritePayee(true);
+        m.setEpargne(new BigDecimal(epargne));
+        return membreRepository.save(m);
+    }
+
+    private BigDecimal caisse(java.util.function.Function<ParametresGeneraux, BigDecimal> f) {
+        return f.apply(parametresService.getParametres());
+    }
+
+    /** Aide de 100 000 versée à un membre (enregistre une écriture AIDE sur l'exercice). */
+    private void aideVersee(Membre m) {
+        Sortie s = sortieService.demanderAide(m.getId(), "maladie");
+        sortieService.accepterSg(s.getId());
+        sortieService.accepterTr(s.getId());
+        sortieService.confirmerMembre(s.getId());
+    }
+
+    @Test
+    @DisplayName("La solidarité de 150 000 est due dès l'inscription et le montant d'inscription est figé")
+    void solidariteDueALInscription() {
+        compteur++;
+        Membre m = membreService.enregistrerMembre(CreateMembreRequest.builder()
+                .nom("Nouveau").prenom("Membre").couriel("nouveau@test.cm").telephone("677999999").build());
+        assertEquals(0, m.getDetteSolidarite().compareTo(new BigDecimal("150000.00")));
+        assertFalse(m.getSolidaritePayee());
+        assertEquals(0, m.getMontantInscriptionApplique().compareTo(new BigDecimal("50000.00")));
+    }
+
+    @Test
+    @DisplayName("Dépense de fonctionnement : débit de la caisse d'inscription et écriture au journal")
+    void depenseDeFonctionnement() {
+        membreAJour("0");
+        Exercice ex = exerciceService.ouvrirExercice(false).getExercice();
+        depenseService.enregistrer(NatureDepense.AGAPE, new BigDecimal("20000"), null);
+        depenseService.enregistrer(NatureDepense.PRIME_BUREAU, new BigDecimal("140000"), "Prime annuelle");
+
+        assertEquals(0, caisse(ParametresGeneraux::getCaisseInscriptions).compareTo(new BigDecimal("390000.00")));
+        assertEquals(2, depenseService.lister(ex.getId()).size());
+        assertEquals(0, operationRepository.totalParTypeEtExercice(TypeOperation.AGAPE, ex.getId()).compareTo(new BigDecimal("20000")));
+        assertEquals(0, operationRepository.totalParTypeEtExercice(TypeOperation.DEPENSE_FONCTIONNEMENT, ex.getId()).compareTo(new BigDecimal("140000")));
+        assertThrows(IllegalStateException.class,
+                () -> depenseService.enregistrer(NatureDepense.AUTRE_FONCTIONNEMENT, new BigDecimal("10000000"), null));
+    }
+
+    @Test
+    @DisplayName("Renflouement : dépenses ÷ membres à jour, bénéficiaire inclus, paiement ventilé, sans pénalité")
+    void renflouementVentile() {
+        Membre a = membreAJour("0");
+        Membre b = membreAJour("0");
+        Membre c = membreAJour("0");
+        Membre d = membreAJour("0");
+        // Membre non à jour : exclu de la répartition
+        Membre retard = membreAJour("0");
+        retard.setDetteSolidarite(new BigDecimal("10000"));
+        retard.setSolidaritePayee(false);
+        membreRepository.save(retard);
+
+        exerciceService.ouvrirExercice(false);
+        aideVersee(a);                                                       // 100 000 d'assistance
+        depenseService.enregistrer(NatureDepense.AGAPE, new BigDecimal("60000"), null);
+        depenseService.enregistrer(NatureDepense.PRIME_BUREAU, new BigDecimal("140000"), null); // 200 000 de fonctionnement
+
+        RenflouementService.Calcul simu = renflouementService.simuler(exerciceService.requireExerciceEnCours());
+        assertEquals(4, simu.getNbMembresAJour());
+        assertEquals(0, simu.getPartSolidarite().compareTo(new BigDecimal("25000")));
+        assertEquals(0, simu.getPartInscription().compareTo(new BigDecimal("50000")));
+
+        Exercice clos = exerciceService.cloturerExercice();
+        assertEquals("ferme", clos.getStatut());
+
+        // Chaque membre à jour (y compris le bénéficiaire de l'aide) doit 75 000
+        for (Membre m : List.of(a, b, c, d)) {
+            Membre apres = membreRepository.findById(m.getId()).orElseThrow();
+            assertEquals(0, apres.getDetteRenflouement().compareTo(new BigDecimal("75000")), apres.getNom());
+            assertEquals("non a jour", apres.getEtat());
+        }
+        assertEquals(0, membreRepository.findById(retard.getId()).orElseThrow().getDetteRenflouement().compareTo(BigDecimal.ZERO));
+        assertEquals(0, dettesMembreService.dettesDuMembre(a.getId()).getDetteRenflouement().compareTo(new BigDecimal("75000")));
+
+        // Une dette de renflouement de 1 FCFA suffit pour refuser l'aide
+        EligibilityResponse elig = sortieService.verifierEligibiliteAide(a.getId());
+        assertFalse(elig.isEligible());
+
+        // Paiement partiel de 30 000 sur l'exercice suivant : 25 000 → solidarité, 5 000 → inscription
+        exerciceService.ouvrirExercice(false);
+        BigDecimal solAvant = caisse(ParametresGeneraux::getCaisseSolidarites);
+        BigDecimal insAvant = caisse(ParametresGeneraux::getCaisseInscriptions);
+        Versement v = versementService.demanderRenflouement(a.getId(), new BigDecimal("30000"));
+        versementService.accepterVersement(v.getId());
+        assertEquals(0, caisse(ParametresGeneraux::getCaisseSolidarites).subtract(solAvant).compareTo(new BigDecimal("25000")));
+        assertEquals(0, caisse(ParametresGeneraux::getCaisseInscriptions).subtract(insAvant).compareTo(new BigDecimal("5000")));
+        assertEquals(0, membreRepository.findById(a.getId()).orElseThrow().getDetteRenflouement().compareTo(new BigDecimal("45000")));
+
+        // Pas de dépassement
+        assertThrows(IllegalArgumentException.class,
+                () -> versementService.demanderRenflouement(a.getId(), new BigDecimal("45001")));
+
+        // Solde : de nouveau éligible à l'aide
+        Versement v2 = versementService.demanderRenflouement(a.getId(), new BigDecimal("45000"));
+        versementService.accepterVersement(v2.getId());
+        assertTrue(sortieService.verifierEligibiliteAide(a.getId()).isEligible());
+        assertEquals("a jour", membreRepository.findById(a.getId()).orElseThrow().getEtat());
+
+        // Aucune pénalité n'est jamais inscrite pour un renflouement
+        assertEquals(0, operationRepository.totalParType(TypeOperation.PENALITE).compareTo(BigDecimal.ZERO));
+    }
+
+    @Test
+    @DisplayName("Éligibilité à l'aide : solidarité soldée, prêts et inscription ignorés")
+    void eligibiliteAide() {
+        Membre m = membreAJour("0");
+        m.setDette(new BigDecimal("50000"));           // emprunt en cours : ignoré
+        m.setDetteInscription(new BigDecimal("10000")); // ancienne dette d'inscription : ignorée
+        m.setInscriptionPayee(false);
+        membreRepository.save(m);
+        assertTrue(sortieService.verifierEligibiliteAide(m.getId()).isEligible());
+
+        m = membreRepository.findById(m.getId()).orElseThrow();
+        m.setDetteSolidarite(new BigDecimal("1"));
+        m.setSolidaritePayee(false);
+        membreRepository.save(m);
+        assertFalse(sortieService.verifierEligibiliteAide(m.getId()).isEligible());
+    }
+
+    @Test
+    @DisplayName("Intérêts mensuels : prorata, partie entière, reliquat en caisse, capitalisation, pas de double répartition")
+    void interetsMensuelsCapitalises() {
+        Membre a = membreAJour("10000");
+        Membre b = membreAJour("20000");
+        Membre c = membreAJour("0"); // n'épargne pas : ne reçoit rien
+
+        interetService.ajouterAReserve(new BigDecimal("1000"));
+        RepartitionInteret janvier = interetService.repartir(YearMonth.of(2027, 1)).orElseThrow();
+        // 1000 × 10000/30000 = 333,33 → 333 ; 1000 × 20000/30000 = 666,66 → 666 ; reliquat 1
+        assertEquals(0, janvier.getDistribue().compareTo(new BigDecimal("999")));
+        assertEquals(0, janvier.getReliquat().compareTo(new BigDecimal("1")));
+        assertEquals(0, janvier.getDistribue().add(janvier.getReliquat()).compareTo(janvier.getMontant()));
+
+        Membre aJanv = membreRepository.findById(a.getId()).orElseThrow();
+        Membre bJanv = membreRepository.findById(b.getId()).orElseThrow();
+        assertEquals(0, aJanv.getEpargne().compareTo(new BigDecimal("10333")));   // T + X
+        assertEquals(0, bJanv.getEpargne().compareTo(new BigDecimal("20666")));
+        assertEquals(0, membreRepository.findById(c.getId()).orElseThrow().getInteret().compareTo(BigDecimal.ZERO));
+        assertEquals(0, parametresService.getParametres().getInteretsARepartir().compareTo(BigDecimal.ZERO));
+
+        // Le même mois n'est jamais réparti deux fois
+        interetService.ajouterAReserve(new BigDecimal("500"));
+        assertTrue(interetService.repartir(YearMonth.of(2027, 1)).isEmpty());
+
+        // Février : base T + X (10333 et 20666, total 30999)
+        interetService.repartir(YearMonth.of(2027, 2)).orElseThrow();
+        Membre aFev = membreRepository.findById(a.getId()).orElseThrow();
+        // 500 × 10333 / 30999 = 166,67 → 166
+        assertEquals(0, aFev.getEpargne().compareTo(new BigDecimal("10499")));
+        assertEquals(0, aFev.getInteret().compareTo(new BigDecimal("499")));
+    }
+
+    @Test
+    @DisplayName("Emprunt : le taux appliqué est celui du jour de l'emprunt")
+    void tauxNonRetroactif() {
+        Membre m = membreAJour("100000");
+        exerciceService.ouvrirExercice(false);
+
+        Sortie s = sortieService.demanderPret(m.getId(), new BigDecimal("10000"));
+        sortieService.accepterSg(s.getId());
+        sortieService.accepterTr(s.getId());
+        Pret pret = pretRepository.findByMembreIdAndStatut(m.getId(), "non rembourse").get(0);
+        assertEquals(0, pret.getInteretRetenu().compareTo(new BigDecimal("300")));
+        assertEquals(0, pret.getMontantRemis().compareTo(new BigDecimal("9700")));
+        assertEquals(0, pret.getMontantARembourser().compareTo(new BigDecimal("10000")));
+
+        // Le taux peut changer pendant l'exercice ; le prêt existant garde 3 %
+        ParametresGeneraux maj = new ParametresGeneraux();
+        maj.setTauxInteretEmprunts(new BigDecimal("0.05"));
+        parametresService.updateParametres(maj);
+        Pret relu = pretRepository.findById(pret.getId()).orElseThrow();
+        assertEquals(0, relu.getTauxInteret().compareTo(new BigDecimal("0.03")));
+        assertEquals(0, relu.getInteretRetenu().compareTo(new BigDecimal("300")));
+
+        // Les autres paramètres sont figés pendant l'exercice
+        ParametresGeneraux solidarite = new ParametresGeneraux();
+        solidarite.setMontantSolidarite(new BigDecimal("200000"));
+        assertThrows(IllegalStateException.class, () -> parametresService.updateParametres(solidarite));
+    }
+
+    @Test
+    @DisplayName("Exercice : pas de clôture avant la date de fin prévue")
+    void clotureAvantDateFin() {
+        membreAJour("0");
+        LocalDateTime debut = LocalDateTime.of(2027, 1, 1, 0, 0);
+        LocalDateTime fin = LocalDateTime.of(2027, 12, 31, 23, 59);
+        assertThrows(IllegalArgumentException.class, () -> exerciceService.ouvrirExercice(false, fin, debut));
+
+        exerciceService.ouvrirExercice(false, debut, fin);
+        horloge.setDateSimulee(LocalDateTime.of(2027, 6, 1, 0, 0));
+        assertThrows(IllegalStateException.class, () -> exerciceService.cloturerExercice());
+
+        horloge.setDateSimulee(LocalDateTime.of(2028, 1, 1, 0, 0));
+        assertEquals("ferme", exerciceService.cloturerExercice().getStatut());
+    }
+
+    @Test
+    @DisplayName("Recouvrement : la dette est prélevée sur l'épargne")
+    void recouvrementSurEpargne() {
+        Membre m = membreAJour("30000");
+        m.setDetteSolidarite(new BigDecimal("20000"));
+        m.setSolidaritePayee(false);
+        m.setDetteRenflouement(BigDecimal.ZERO);
+        membreRepository.save(m);
+        exerciceService.ouvrirExercice(false);
+
+        BigDecimal solAvant = caisse(ParametresGeneraux::getCaisseSolidarites);
+        BigDecimal eparAvant = caisse(ParametresGeneraux::getCaisseEpargnes);
+        RecouvrementService.Resultat r = recouvrementService.recouvrerSurEpargne(m.getId());
+        assertEquals(0, r.getPreleveSolidarite().compareTo(new BigDecimal("20000")));
+        assertEquals(0, r.getEpargneRestante().compareTo(new BigDecimal("10000")));
+        assertEquals(0, r.getDetteRestante().compareTo(BigDecimal.ZERO));
+        assertEquals(0, caisse(ParametresGeneraux::getCaisseSolidarites).subtract(solAvant).compareTo(new BigDecimal("20000")));
+        assertEquals(0, eparAvant.subtract(caisse(ParametresGeneraux::getCaisseEpargnes)).compareTo(new BigDecimal("20000")));
+        assertEquals("a jour", membreRepository.findById(m.getId()).orElseThrow().getEtat());
+
+        // Plus rien à recouvrer
+        assertThrows(IllegalStateException.class, () -> recouvrementService.recouvrerSurEpargne(m.getId()));
+    }
+}

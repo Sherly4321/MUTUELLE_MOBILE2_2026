@@ -1,5 +1,9 @@
 package com.mutuelle.api.controller;
 
+import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.time.format.DateTimeParseException;
+
 import com.mutuelle.api.dto.ExerciceCreationResponse;
 import com.mutuelle.api.entity.Exercice;
 import com.mutuelle.api.service.ExerciceService;
@@ -29,23 +33,40 @@ public class ExerciceController {
         return ResponseEntity.ok(exerciceService.listerExercices());
     }
 
+    /** Dates facultatives (ISO, ex. 2027-01-01) : début et fin prévue de l'exercice. */
+    public record OuvertureRequest(String dateDebut, String dateFin) {}
+
     @PostMapping("/ouvrir")
-    public ResponseEntity<?> ouvrirExercice() {
-        try {
-            ExerciceCreationResponse response = exerciceService.ouvrirExercice(false);
-            return ResponseEntity.ok(response);
-        } catch (IllegalStateException e) {
-            return ResponseEntity.badRequest().body(e.getMessage());
-        }
+    public ResponseEntity<?> ouvrirExercice(@RequestBody(required = false) OuvertureRequest request) {
+        return ouvrir(false, request);
     }
 
     @PostMapping("/ouvrir-force")
-    public ResponseEntity<?> ouvrirExerciceForce() {
+    public ResponseEntity<?> ouvrirExerciceForce(@RequestBody(required = false) OuvertureRequest request) {
+        return ouvrir(true, request);
+    }
+
+    private ResponseEntity<?> ouvrir(boolean force, OuvertureRequest request) {
         try {
-            ExerciceCreationResponse response = exerciceService.ouvrirExercice(true);
+            LocalDateTime debut = request != null ? parseDate(request.dateDebut(), false) : null;
+            LocalDateTime fin = request != null ? parseDate(request.dateFin(), true) : null;
+            ExerciceCreationResponse response = exerciceService.ouvrirExercice(force, debut, fin);
             return ResponseEntity.ok(response);
-        } catch (IllegalStateException e) {
-            return ResponseEntity.badRequest().body(e.getMessage());
+        } catch (IllegalStateException | IllegalArgumentException e) {
+            return Reponses.erreur(e);
+        }
+    }
+
+    private static LocalDateTime parseDate(String valeur, boolean finDeJournee) {
+        if (valeur == null || valeur.isBlank()) return null;
+        try {
+            if (valeur.length() <= 10) {
+                LocalDate d = LocalDate.parse(valeur);
+                return finDeJournee ? d.atTime(23, 59, 59) : d.atStartOfDay();
+            }
+            return LocalDateTime.parse(valeur);
+        } catch (DateTimeParseException e) {
+            throw new IllegalArgumentException("Date invalide : " + valeur + " (format attendu AAAA-MM-JJ).");
         }
     }
 
@@ -55,7 +76,7 @@ public class ExerciceController {
             Exercice active = exerciceService.cloturerExercice();
             return ResponseEntity.ok(active);
         } catch (IllegalStateException e) {
-            return ResponseEntity.badRequest().body(e.getMessage());
+            return Reponses.erreur(e);
         }
     }
 

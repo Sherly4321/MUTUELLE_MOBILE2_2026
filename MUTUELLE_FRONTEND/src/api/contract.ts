@@ -53,6 +53,7 @@ export const ROUTES = {
   versementInscription: r("POST", "/api/versements/inscription", "L3"),
   versementSolidarite: r("POST", "/api/versements/solidarite", "L4"),
   versementEpargne: r("POST", "/api/versements/epargne", "L10"),
+  versementRenflouement: r("POST", "/api/versements/renflouement", "L11"),
   accepterVersement: r("POST", "/api/versements/{id}/accepter", "L10"),
   refuserVersement: r("POST", "/api/versements/{id}/refuser", "L10"),
 
@@ -93,11 +94,20 @@ export const ROUTES = {
   creerSession: r("POST", "/api/sessions", "L5", false),
   cloturerSession: r("POST", "/api/sessions/{id}/cloturer", "L5", false),
 
-  // Renflouement — absent du backend
-  renflouements: r("GET", "/api/renflouements", "L11", false),
-  simulationRenflouement: r("GET", "/api/renflouements/simulation", "L11", false),
+  // Renflouement : calculé à la clôture de l'exercice (paiement : versementRenflouement)
+  renflouements: r("GET", "/api/renflouements", "L11"),
+  simulationRenflouement: r("GET", "/api/renflouements/simulation", "L11"),
   calculerRenflouement: r("POST", "/api/renflouements/calculer", "L11", false),
   paiementRenflouement: r("POST", "/api/renflouements/paiement", "L11", false),
+
+  // Dépenses de fonctionnement (agapé, prime du bureau…) sur la caisse d'inscription
+  depenses: r("GET", "/api/depenses", "L11"),
+  creerDepense: r("POST", "/api/depenses", "L11"),
+
+  // Intérêts de l'épargne (répartition mensuelle) et recouvrement sur l'épargne
+  interets: r("GET", "/api/interets", "L10"),
+  repartirInterets: r("POST", "/api/interets/repartir", "L10"),
+  recouvrerSurEpargne: r("POST", "/api/membres/{id}/recouvrer-sur-epargne", "L11"),
 
   // Bilans
   bilanGlobal: r("GET", "/api/bilan/global", "L12"),

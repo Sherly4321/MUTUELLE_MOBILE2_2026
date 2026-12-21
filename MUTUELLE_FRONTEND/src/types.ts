@@ -15,11 +15,17 @@ export interface Membre {
   solidaritePayee?: boolean;
   detteSolidarite?: number;
   detteInscription?: number;
+  /** Reste dû de renflouement (calculé à la clôture des exercices). */
+  detteRenflouement?: number;
+  /** Montant d'inscription en vigueur à l'adhésion. */
+  montantInscriptionApplique?: number | null;
   epargne?: number;
   interet?: number;
   dette?: number;
   /** Statut du rapport : « En règle », « Insolvable », « Inactif »… (valeur serveur). */
   etat?: string;
+  /** Message serveur pour un membre en « inscription caduque ». */
+  messageEtat?: string | null;
   actif?: boolean;
   courielEnAttente?: string | null;
   expirationConfirmationCouriel?: string | null;
@@ -45,7 +51,7 @@ export interface LoginResponse<T = unknown> {
   data: T | null;
 }
 
-export type RaisonVersement = "inscription" | "epargne" | "solidarite";
+export type RaisonVersement = "inscription" | "epargne" | "solidarite" | "renflouement";
 export type StatutVersement = "en_attente" | "accepte";
 
 export interface Versement {
@@ -89,6 +95,12 @@ export interface Pret {
   /** Nombre de pénalités de retard déjà ajoutées au montant à rembourser (backend V31). */
   penalitesAppliquees?: number | null;
   dateDernierePenalite?: string | null;
+  /** Taux en vigueur le jour de l'emprunt (0.03 = 3 %). */
+  tauxInteret?: number | null;
+  /** Intérêt retenu à l'octroi (montant × taux). */
+  interetRetenu?: number | null;
+  /** Montant effectivement remis au membre. */
+  montantRemis?: number | null;
 }
 
 export interface Remboursement {
@@ -103,6 +115,8 @@ export interface Exercice {
   id: string;
   dateOuverture: string;
   dateFermeture?: string | null;
+  /** Date de fin prévue : pas de clôture avant. */
+  dateFinPrevue?: string | null;
   statut: string;
 }
 
@@ -121,7 +135,67 @@ export interface ParametresGeneraux {
   caisseInscriptions: number;
   caisseSolidarites: number;
   caisseEpargnes: number;
+  /** Intérêts des emprunts en attente de la répartition mensuelle. */
+  interetsARepartir?: number;
   singletonGuard?: number;
+}
+
+export type NatureDepense = "AGAPE" | "PRIME_BUREAU" | "AUTRE_FONCTIONNEMENT";
+
+export interface Depense {
+  id: string;
+  nature: NatureDepense;
+  montant: number;
+  libelle?: string | null;
+  dateDepense: string;
+}
+
+export interface Renflouement {
+  id: string;
+  membre?: Membre | null;
+  exerciceId?: string | null;
+  partSolidarite: number;
+  partInscription: number;
+  payeSolidarite: number;
+  payeInscription: number;
+  resteSolidarite: number;
+  resteInscription: number;
+  reste: number;
+  dateCalcul: string;
+}
+
+export interface RenflouementCalcul {
+  exerciceId: string;
+  totalAssistances: number;
+  totalFonctionnement: number;
+  nbMembresAJour: number;
+  partSolidarite: number;
+  partInscription: number;
+  partTotale: number;
+  dejaCalcule: boolean;
+}
+
+export interface RepartitionInteret {
+  id: string;
+  mois: string;
+  montant: number;
+  distribue: number;
+  reliquat: number;
+  nbBeneficiaires: number;
+  dateRepartition: string;
+}
+
+export interface InteretsEtat {
+  interetsARepartir: number;
+  repartitions: RepartitionInteret[];
+}
+
+export interface RecouvrementResultat {
+  preleveSolidarite: number;
+  preleveRenflouement: number;
+  epargneRestante: number;
+  detteRestante: number;
+  message: string;
 }
 
 export interface ParametresAide {

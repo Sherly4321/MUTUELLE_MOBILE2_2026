@@ -63,6 +63,10 @@ public class Pret {
     @Column(name = "date_remboursement")
     private LocalDateTime dateRemboursement;
 
+    /** Taux d'intérêt en vigueur au moment de l'emprunt (non rétroactif). */
+    @Column(name = "taux_interet", precision = 5, scale = 4)
+    private BigDecimal tauxInteret;
+
     /** Nombre de pénalités de retard déjà ajoutées au montant à rembourser. */
     @Column(name = "penalites_appliquees", nullable = false)
     @Builder.Default
@@ -80,4 +84,18 @@ public class Pret {
     @Column(name = "liste_creatiers", columnDefinition = "json")
     @Builder.Default
     private Map<String, BigDecimal> listeCreatiers = new HashMap<>();
+
+    /** Intérêt retenu à l'octroi : montant × taux, arrondi à l'unité inférieure. */
+    public BigDecimal getInteretRetenu() {
+        if (montant == null || tauxInteret == null) {
+            return null;
+        }
+        return montant.multiply(tauxInteret).setScale(0, java.math.RoundingMode.DOWN);
+    }
+
+    /** Montant effectivement remis au membre : montant emprunté − intérêt retenu. */
+    public BigDecimal getMontantRemis() {
+        BigDecimal interet = getInteretRetenu();
+        return interet == null ? null : montant.subtract(interet);
+    }
 }

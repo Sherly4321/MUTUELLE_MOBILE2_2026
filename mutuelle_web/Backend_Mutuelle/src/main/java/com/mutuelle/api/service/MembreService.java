@@ -140,6 +140,7 @@ public class MembreService {
 
         ParametresGeneraux parametres = parametresGenerauxRepository.findBySingletonGuard((byte) 1)
                 .orElseThrow(() -> new IllegalStateException("Les paramètres généraux n'ont pas été initialisés"));
+        membre.setMontantInscriptionApplique(parametres.getMontantInscription());
         parametres.setCaisseInscriptions(
                 parametres.getCaisseInscriptions() == null
                         ? parametres.getMontantInscription()
@@ -176,7 +177,11 @@ public class MembreService {
                 .actif(true)
                 .solidaritePayee(false)
                 .detteInscription(BigDecimal.ZERO)
-                .detteSolidarite(java.math.BigDecimal.ZERO)
+                // La solidarité est obligatoire dès l'inscription (Bilan réunion §3.1).
+                .detteSolidarite(parametres.getMontantSolidarite() != null
+                        ? parametres.getMontantSolidarite() : BigDecimal.ZERO)
+                // Montant d'inscription en vigueur à l'adhésion : un changement ultérieur ne s'applique pas.
+                .montantInscriptionApplique(parametres.getMontantInscription())
                 .build();
 
         String clearPassword = "MonMot2Passe!";
@@ -208,6 +213,7 @@ public class MembreService {
         if (positive(membre.getDette())
                 || positive(membre.getDetteInscription())
                 || positive(membre.getDetteSolidarite())
+                || positive(membre.getDetteRenflouement())
                 || pretRepository.existsByMembreIdAndStatut(id, "non rembourse")
                 || versementRepository.existsByMembreIdAndStatut(id, StatutVersement.en_attente)
                 || sortieRepository.findByMembreId(id).stream()

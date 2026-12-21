@@ -4,8 +4,9 @@
  */
 import { callRoute } from "../api/client";
 import type {
-  BilanResponse, DettesResponse, EligibilityResponse, Exercice, LoginResponse, Membre, OperationResponse,
-  ParametresAide, ParametresGeneraux, Pret, Poste, RaisonVersement, Remboursement, Sortie, SoldeTotalResponse, Versement,
+  BilanResponse, Depense, DettesResponse, EligibilityResponse, Exercice, InteretsEtat, LoginResponse, Membre, NatureDepense, OperationResponse,
+  ParametresAide, ParametresGeneraux, Pret, Poste, RaisonVersement, RecouvrementResultat, Remboursement, Renflouement, RenflouementCalcul,
+  RepartitionInteret, Sortie, SoldeTotalResponse, Versement,
 } from "../types";
 
 const id = (value: string) => ({ id: value });
@@ -48,6 +49,7 @@ export const versementsApi = {
   inscription: (mid: string, montant: number) => callRoute("versementInscription", { body: { membreId: mid, montant } }),
   solidarite: (mid: string, montant: number) => callRoute("versementSolidarite", { body: { membreId: mid, montant } }),
   epargne: (mid: string, montant: number) => callRoute("versementEpargne", { body: { membreId: mid, montant } }),
+  renflouement: (mid: string, montant: number) => callRoute("versementRenflouement", { body: { membreId: mid, montant } }),
   accepter: (vid: string) => callRoute("accepterVersement", { params: id(vid) }),
   refuser: (vid: string) => callRoute("refuserVersement", { params: id(vid) }),
 };
@@ -83,8 +85,9 @@ export const remboursementsApi = {
 export const exercicesApi = {
   lister: () => callRoute<Exercice[]>("exercices"),
   enCours: () => callRoute<Exercice>("exerciceEnCours"),
-  ouvrir: () => callRoute("ouvrirExercice"),
-  ouvrirForce: () => callRoute("ouvrirExerciceForce"),
+  /** Dates au format AAAA-MM-JJ (fin prévue : pas de clôture avant). */
+  ouvrir: (dates?: { dateDebut?: string; dateFin?: string }) => callRoute("ouvrirExercice", { body: dates ?? {} }),
+  ouvrirForce: (dates?: { dateDebut?: string; dateFin?: string }) => callRoute("ouvrirExerciceForce", { body: dates ?? {} }),
   cloturer: () => callRoute("cloturerExercice"),
 };
 
@@ -112,4 +115,20 @@ export const operationsApi = {
   duMembre: (mid: string) => callRoute<OperationResponse[]>("operationsMembre", { params: membreId(mid) }),
   lire: (oid: string) => callRoute<OperationResponse>("operation", { params: id(oid) }),
   ecrituresFilles: (oid: string) => callRoute<OperationResponse[]>("ecrituresFilles", { params: id(oid) }),
+};
+
+export const renflouementsApi = {
+  lister: (filtres: { exerciceId?: string; membreId?: string } = {}) => callRoute<Renflouement[]>("renflouements", { query: filtres }),
+  simulation: () => callRoute<RenflouementCalcul>("simulationRenflouement"),
+  recouvrerSurEpargne: (mid: string) => callRoute<RecouvrementResultat>("recouvrerSurEpargne", { params: id(mid) }),
+};
+
+export const depensesApi = {
+  lister: (exerciceId?: string) => callRoute<Depense[]>("depenses", { query: { exerciceId } }),
+  creer: (nature: NatureDepense, montant: number, libelle?: string) => callRoute<Depense>("creerDepense", { body: { nature, montant, libelle } }),
+};
+
+export const interetsApi = {
+  etat: () => callRoute<InteretsEtat>("interets"),
+  repartir: () => callRoute<RepartitionInteret>("repartirInterets"),
 };

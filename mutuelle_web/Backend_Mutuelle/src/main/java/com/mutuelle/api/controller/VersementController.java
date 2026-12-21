@@ -62,6 +62,16 @@ public class VersementController {
         }
     }
 
+    @PostMapping("/renflouement")
+    public ResponseEntity<?> demanderRenflouement(@Valid @RequestBody DemandeSolidariteRequest request) {
+        try {
+            Versement versement = versementService.demanderRenflouement(request.getMembreId(), request.getMontant());
+            return ResponseEntity.status(HttpStatus.CREATED).body(versement);
+        } catch (IllegalArgumentException | IllegalStateException e) {
+            return Reponses.erreur(e);
+        }
+    }
+
     @GetMapping
     public ResponseEntity<List<Versement>> obtenirTousVersements(
             @RequestParam(required = false) String raison) {

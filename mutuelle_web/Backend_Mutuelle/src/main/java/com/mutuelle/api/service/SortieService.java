@@ -50,6 +50,9 @@ public class SortieService {
     @Autowired
     private JournalOperationService journal;
 
+    @Autowired
+    private InteretService interetService;
+
     private String formatMontant(BigDecimal montant) {
         if (montant == null) {
             return "0 FCFA";
@@ -57,44 +60,54 @@ public class SortieService {
         return montant.stripTrailingZeros().toPlainString() + " FCFA";
     }
 
+    /**
+     * Solde du membre. Les intérêts répartis chaque mois sont capitalisés dans l'épargne :
+     * le solde total est donc l'épargne ; {@code interet} indique la part d'intérêts qu'elle contient.
+     */
     public SoldeTotalResponse obtenirSoldeTotal(String membreId) {
         Membre membre = membreRepository.findById(membreId)
                 .orElseThrow(() -> new IllegalArgumentException("Membre avec l'id " + membreId + " n'existe pas"));
 
         BigDecimal epargne = membre.getEpargne() != null ? membre.getEpargne() : BigDecimal.ZERO;
         BigDecimal interet = membre.getInteret() != null ? membre.getInteret() : BigDecimal.ZERO;
-        BigDecimal soldeTotal = epargne.add(interet);
 
         return SoldeTotalResponse.builder()
                 .epargne(epargne)
                 .interet(interet)
-                .soldeTotal(soldeTotal)
+                .soldeTotal(epargne)
                 .build();
     }
 
+    /**
+     * Conditions d'accès à une aide (Bilan réunion §3.8) : solidarité intégralement payée et
+     * aucune dette de renflouement (1 FCFA suffit pour refuser). Les emprunts ne comptent pas.
+     */
     public EligibilityResponse verifierEligibiliteAide(String membreId) {
         Membre membre = membreRepository.findById(membreId)
                 .orElseThrow(() -> new IllegalArgumentException("Membre avec l'id " + membreId + " n'existe pas"));
 
-        boolean isInscriptionPayee = membre.getInscriptionPayee() != null && membre.getInscriptionPayee();
-        boolean isSolidaritePayee = membre.getSolidaritePayee() != null && membre.getSolidaritePayee();
+        BigDecimal detteSolidarite = membre.getDetteSolidarite() != null ? membre.getDetteSolidarite() : BigDecimal.ZERO;
+        BigDecimal detteRenflouement = membre.getDetteRenflouement() != null ? membre.getDetteRenflouement() : BigDecimal.ZERO;
+        boolean solidariteSoldee = Boolean.TRUE.equals(membre.getSolidaritePayee()) && detteSolidarite.signum() == 0;
+        boolean renflouementSolde = detteRenflouement.signum() == 0;
 
-        if (!isInscriptionPayee && !isSolidaritePayee) {
+        if (!solidariteSoldee && !renflouementSolde) {
             return EligibilityResponse.builder()
                     .eligible(false)
-                    .message("Votre inscription et votre cotisation de solidarité ne sont pas encore à jour.")
+                    .message("Votre solidarité n'est pas entièrement payée et il reste "
+                            + formatMontant(detteRenflouement) + " de renflouement à régler.")
                     .build();
         }
-        if (!isInscriptionPayee) {
+        if (!solidariteSoldee) {
             return EligibilityResponse.builder()
                     .eligible(false)
-                    .message("Votre droit d'inscription n'est pas encore soldé.")
+                    .message("Votre solidarité n'est pas entièrement payée (reste : " + formatMontant(detteSolidarite) + ").")
                     .build();
         }
-        if (!isSolidaritePayee) {
+        if (!renflouementSolde) {
             return EligibilityResponse.builder()
                     .eligible(false)
-                    .message("Votre cotisation de solidarité n'est pas encore soldée.")
+                    .message("Il reste " + formatMontant(detteRenflouement) + " de renflouement à régler.")
                     .build();
         }
 
@@ -392,38 +405,20 @@ public class SortieService {
         BigDecimal caisseEpargnes = parametres.getCaisseEpargnes() != null ? parametres.getCaisseEpargnes() : BigDecimal.ZERO;
 
         BigDecimal montantPret = sortie.getMontant();
+        // Taux en vigueur à la date de l'emprunt : conservé sur le prêt (non rétroactif).
         BigDecimal tauxInteret = parametres.getTauxInteretEmprunts();
         BigDecimal interets = montantPret.multiply(tauxInteret).setScale(0, RoundingMode.DOWN);
 
-        BigDecimal montantADeduire = montantPret.subtract(interets);
-        parametres.setCaisseEpargnes(caisseEpargnes.subtract(montantADeduire));
+        // Seul le net est remis au membre : l'intérêt reste dans la caisse d'épargne.
+        BigDecimal montantRemis = montantPret.subtract(interets);
+        parametres.setCaisseEpargnes(caisseEpargnes.subtract(montantRemis));
         parametresGenerauxRepository.save(parametres);
-        log.info("[EMPRUNT - CAISSE] {} retiré (intérêts déduits {}) de la caisse d'épargne. Nouveau solde: {}",
-                montantPret, interets, parametres.getCaisseEpargnes());
+        log.info("[EMPRUNT - CAISSE] {} emprunté : {} retenus ({}), {} remis. Nouveau solde caisse épargne : {}",
+                montantPret, interets, tauxInteret, montantRemis, parametres.getCaisseEpargnes());
 
         LocalDateTime dateEcheance = LocalDateTime.now().plusMonths(parametres.getDureeMaximaleEmprunt());
-        // Le membre rembourse uniquement le capital prêté (les intérêts sont redistribués aux épargnants).
+        // Le membre rembourse le montant emprunté (et non le montant remis).
         BigDecimal montantARembourser = montantPret;
-
-        List<Membre> tousMembres = membreRepository.findAll();
-        BigDecimal totalEpargneAutres = BigDecimal.ZERO;
-        List<Membre> beneficiaires = new ArrayList<>();
-        for (Membre m : tousMembres) {
-            if (!m.getId().equals(sortie.getMembre().getId())
-                    && m.getEpargne() != null
-                    && m.getEpargne().compareTo(BigDecimal.ZERO) > 0) {
-                totalEpargneAutres = totalEpargneAutres.add(m.getEpargne());
-                beneficiaires.add(m);
-            }
-        }
-
-        Map<String, BigDecimal> listeCreatiers = new LinkedHashMap<>();
-        if (totalEpargneAutres.compareTo(BigDecimal.ZERO) > 0) {
-            for (Membre m : beneficiaires) {
-                BigDecimal part = m.getEpargne().divide(totalEpargneAutres, 15, RoundingMode.HALF_UP);
-                listeCreatiers.put(m.getId(), part);
-            }
-        }
 
         Pret newPret = Pret.builder()
                 .id(java.util.UUID.randomUUID().toString())
@@ -435,11 +430,11 @@ public class SortieService {
                 .montantARembourser(montantARembourser)
                 .dateEcheance(dateEcheance)
                 .statut("non rembourse")
-                .listeCreatiers(listeCreatiers)
+                .tauxInteret(tauxInteret)
                 .build();
         pretRepository.save(newPret);
-        log.info("[EMPRUNT - ENREGISTREMENT] Emprunt de {} créé pour {}, à rembourser (capital): {}, échéance: {}, créanciers: {}",
-                montantPret, sortie.getMembre().getCouriel(), montantARembourser, dateEcheance, listeCreatiers);
+        log.info("[EMPRUNT - ENREGISTREMENT] Emprunt de {} créé pour {}, à rembourser : {}, échéance : {}",
+                montantPret, sortie.getMembre().getCouriel(), montantARembourser, dateEcheance);
 
         // Journal (lot L16) : écriture parente du décaissement, puis écriture
         // fille pour l'intérêt retenu, conformément à la règle métier 4.3.2.
@@ -463,6 +458,8 @@ public class SortieService {
                     newPret.getId(),
                     ecriturePret != null ? ecriturePret.getId() : null,
                     "Intérêt retenu sur l'emprunt " + newPret.getId());
+            // Les intérêts sont répartis entre les épargnants à la fin du mois (InteretService).
+            interetService.ajouterAReserve(interets);
         }
 
         Membre emprunteur = sortie.getMembre();
@@ -471,18 +468,6 @@ public class SortieService {
         membreRepository.save(emprunteur);
         log.info("[EMPRUNT - DETTE] Dette du membre {} mise à jour : {}",
                 emprunteur.getCouriel(), emprunteur.getDette());
-
-        if (totalEpargneAutres.compareTo(BigDecimal.ZERO) > 0) {
-            for (Membre m : beneficiaires) {
-                BigDecimal part = listeCreatiers.get(m.getId());
-                BigDecimal partInteret = part.multiply(interets).setScale(2, RoundingMode.HALF_UP);
-                BigDecimal currentInteret = m.getInteret() != null ? m.getInteret() : BigDecimal.ZERO;
-                m.setInteret(currentInteret.add(partInteret));
-                membreRepository.save(m);
-                log.info("[EMPRUNT - RÉPARTITION INTÉRÊT] {} ajouté aux intérêts du membre {} (part: {})",
-                        partInteret, m.getCouriel(), part);
-            }
-        }
     }
 
     @Transactional
