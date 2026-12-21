@@ -9,7 +9,7 @@ import type { Tone } from "../theme/tokens";
 
 export type FeatureKey =
   | "membres" | "adhesions" | "inscriptions" | "solidarite" | "epargne" | "prets" | "remboursements" | "assistance"
-  | "sessions" | "exercices" | "renflouement" | "depenses" | "bilans" | "historique" | "parametres";
+  | "messagerie" | "sessions" | "exercices" | "renflouement" | "depenses" | "bilans" | "historique" | "parametres";
 
 export interface Feature {
   key: FeatureKey;
@@ -31,6 +31,7 @@ export const FEATURES: Feature[] = [
   { key: "prets", label: "Emprunts", description: "Demandes, validations, pénalités", icon: "credit-card", tone: "peach", lot: "L7", routes: ["prets", "demandePret", "sortiesEnAttenteSg"] },
   { key: "remboursements", label: "Remboursements", description: "Par prêt, validation", icon: "repeat", tone: "blue", lot: "L8", routes: ["remboursementsEnAttente", "creerRemboursement"] },
   { key: "assistance", label: "Assistance", description: "Types d'aide et demandes", icon: "life-buoy", tone: "lavender", lot: "L9", routes: ["typesAide", "demandeAide"] },
+  { key: "messagerie", label: "Messagerie du bureau", description: "Échanges entre membres du bureau", icon: "message-square", tone: "mint", lot: "L3", routes: ["messagesBureau", "envoyerMessageBureau"] },
   { key: "sessions", label: "Sessions", description: "Session active, planifiée, clôturée", icon: "calendar", tone: "blue", lot: "L5", routes: ["sessions", "sessionActive", "creerSession"] },
   { key: "exercices", label: "Exercices", description: "Ouverture et clôture", icon: "archive", tone: "peach", lot: "L6", routes: ["exercices", "exerciceEnCours"] },
   { key: "renflouement", label: "Renflouement", description: "Parts de fin d'exercice, paiements, recouvrement", icon: "refresh-cw", tone: "peach", lot: "L11", routes: ["renflouements", "versementRenflouement"] },

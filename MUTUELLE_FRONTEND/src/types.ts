@@ -300,3 +300,13 @@ export interface NotificationItem {
   lu: boolean;
   dateCreation: string;
 }
+
+/** Message de la messagerie du bureau (réunion §3.12). */
+export interface MessageBureau {
+  id: string;
+  posteId: string;
+  contenu: string;
+  dateEnvoi: string;
+  auteurPoste?: string | null;
+  auteurNom?: string | null;
+}

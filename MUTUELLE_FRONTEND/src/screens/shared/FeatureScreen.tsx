@@ -16,6 +16,7 @@ import HistoriqueScreen from "../admin/HistoriqueScreen";
 import RenflouementScreen from "../admin/RenflouementScreen";
 import DepensesScreen from "../admin/DepensesScreen";
 import AdhesionsScreen from "../admin/AdhesionsScreen";
+import MessagerieScreen from "../admin/MessagerieScreen";
 
 /** Aiguillage du hub : chaque fonction ouvre son écran ; une fonction non servie ouvre son écran d'attente. */
 export default function FeatureScreen({ route }: NativeStackScreenProps<AppStackParamList, "Feature">) {
@@ -26,6 +27,7 @@ export default function FeatureScreen({ route }: NativeStackScreenProps<AppStack
   switch (feature.key) {
     case "membres": return <MembresScreen breadcrumb={breadcrumb} />;
     case "adhesions": return <AdhesionsScreen breadcrumb={breadcrumb} />;
+    case "messagerie": return <MessagerieScreen breadcrumb={breadcrumb} />;
     case "inscriptions": return <VersementsScreen raison="inscription" breadcrumb={breadcrumb} />;
     case "solidarite": return <VersementsScreen raison="solidarite" breadcrumb={breadcrumb} />;
     case "epargne": return <VersementsScreen raison="epargne" breadcrumb={breadcrumb} />;

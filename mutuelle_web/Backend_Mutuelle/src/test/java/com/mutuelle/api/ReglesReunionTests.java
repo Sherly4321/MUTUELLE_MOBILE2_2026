@@ -58,6 +58,9 @@ class ReglesReunionTests {
     @Autowired private DemandeAdhesionRepository demandeAdhesionRepository;
     @Autowired private NotificationService notificationService;
     @Autowired private NotificationRepository notificationRepository;
+    @Autowired private MessagerieBureauService messagerieBureauService;
+    @Autowired private MessageBureauRepository messageBureauRepository;
+    @Autowired private PosteRepository posteRepository;
     @Autowired private com.mutuelle.api.controller.AuthController authController;
 
     private int compteur = 0;
@@ -83,6 +86,8 @@ class ReglesReunionTests {
     void nettoyer() {
         horloge.reset();
         notificationRepository.deleteAll();
+        messageBureauRepository.deleteAll();
+        posteRepository.deleteAll();
         demandeAdhesionRepository.deleteAll();
         operationRepository.deleteAll();
         renflouementRepository.deleteAll();
@@ -449,5 +454,30 @@ class ReglesReunionTests {
         assertFalse(notificationService.lister(v.membre().getId(), null).get(0).getLu(),
                 "Marquer les notifications du SG ne touche pas celles des membres.");
         assertThrows(IllegalArgumentException.class, () -> notificationService.lister(null, null));
+    }
+
+    // ----- Lot 4 : messagerie du bureau (§3.12) -----
+
+    @Test
+    @DisplayName("Messagerie du bureau : seul un poste écrit, les messages sont lus dans l'ordre")
+    void messagerieBureau() {
+        Membre titulaire = membreAJour("0");
+        Poste sg = posteRepository.save(Poste.builder()
+                .intitule(IntitulePoste.SECRETAIRE_GENERAL)
+                .login("sg-chat@test.cm").motDePasse("x").membre(titulaire).dateCreation(LocalDateTime.now()).build());
+
+        MessageBureau m1 = messagerieBureauService.envoyer(sg.getId(), "  Réunion samedi à 10 h  ");
+        assertEquals("Réunion samedi à 10 h", m1.getContenu());
+        assertEquals("SECRETAIRE_GENERAL", m1.getAuteurPoste());
+        horloge.setDateSimulee(m1.getDateEnvoi().plusMinutes(1));
+        messagerieBureauService.envoyer(sg.getId(), "Ordre du jour : renflouement");
+
+        List<MessageBureau> tous = messagerieBureauService.lister(null);
+        assertEquals(2, tous.size());
+        assertEquals("Réunion samedi à 10 h", tous.get(0).getContenu());
+        assertEquals(1, messagerieBureauService.lister(m1.getDateEnvoi()).size());
+
+        assertThrows(IllegalArgumentException.class, () -> messagerieBureauService.envoyer(null, "intrus"));
+        assertThrows(IllegalArgumentException.class, () -> messagerieBureauService.envoyer(sg.getId(), "   "));
     }
 }

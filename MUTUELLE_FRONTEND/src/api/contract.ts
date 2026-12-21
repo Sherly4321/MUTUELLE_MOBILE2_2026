@@ -132,6 +132,10 @@ export const ROUTES = {
   notificationLue: r("POST", "/api/notifications/{id}/lu", "L3"),
   notificationsToutLu: r("POST", "/api/notifications/tout-lu", "L3"),
 
+  // Messagerie du bureau (réunion §3.12)
+  messagesBureau: r("GET", "/api/bureau/messages", "L3"),
+  envoyerMessageBureau: r("POST", "/api/bureau/messages", "L3"),
+
   // Paramètres, postes, types d'aide
   parametres: r("GET", "/api/parametres", "L13"),
   modifierParametres: r("PUT", "/api/parametres", "L13"),
