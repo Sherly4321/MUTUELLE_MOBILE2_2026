@@ -161,6 +161,10 @@ public class Membre {
                 : null;
     }
 
+    /** Membre qui a parrainé ce membre (facultatif, Bilan réunion §3.11). */
+    @Column(name = "parrain_id", length = 36)
+    private String parrainId;
+
     /**
      * Mot de passe en clair généré à la création, renvoyé une seule fois au SG
      * dans la réponse de création. Jamais enregistré en base.

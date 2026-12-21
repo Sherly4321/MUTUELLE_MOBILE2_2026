@@ -181,6 +181,7 @@ public class MembreService {
                         ? parametres.getMontantSolidarite() : BigDecimal.ZERO)
                 // Montant d'inscription en vigueur à l'adhésion : un changement ultérieur ne s'applique pas.
                 .montantInscriptionApplique(parametres.getMontantInscription())
+                .parrainId(parrainValide(request.getParrainId()))
                 .build();
 
         // Mot de passe initial aléatoire, propre à chaque membre ; renvoyé une seule fois au SG.
@@ -200,6 +201,19 @@ public class MembreService {
                 request.getCouriel(), parametres.getMontantInscription());
 
         return saved;
+    }
+
+    /** Parrain facultatif : doit être un membre existant et actif. */
+    private String parrainValide(String parrainId) {
+        if (parrainId == null || parrainId.isBlank()) {
+            return null;
+        }
+        Membre parrain = membreRepository.findById(parrainId)
+                .orElseThrow(() -> new IllegalArgumentException("Le parrain indiqué n'est pas membre de la mutuelle"));
+        if (Boolean.FALSE.equals(parrain.getActif())) {
+            throw new IllegalArgumentException("Le parrain indiqué n'est plus actif");
+        }
+        return parrain.getId();
     }
 
     @Transactional

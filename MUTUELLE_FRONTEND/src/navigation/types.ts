@@ -10,6 +10,6 @@ export type AppStackParamList = {
   Feature: { key: FeatureKey };
 };
 
-export type AuthStackParamList = { Login: undefined };
+export type AuthStackParamList = { Login: undefined; Adhesion: undefined };
 
 export type NavKey = Exclude<keyof AppStackParamList, "Feature">;

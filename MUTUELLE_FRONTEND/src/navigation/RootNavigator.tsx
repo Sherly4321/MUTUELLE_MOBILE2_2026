@@ -5,6 +5,7 @@ import { useSession } from "../session/SessionContext";
 import { Workspace } from "../components/layout/Workspace";
 import { Loader } from "../components/ui";
 import LoginScreen from "../screens/auth/LoginScreen";
+import AdhesionScreen from "../screens/auth/AdhesionScreen";
 import DashboardScreen from "../screens/admin/DashboardScreen";
 import MemberHomeScreen from "../screens/member/MemberHomeScreen";
 import MemberHistoryScreen from "../screens/member/MemberHistoryScreen";
@@ -35,7 +36,7 @@ const Feature = (props: NativeStackScreenProps<AppStackParamList, "Feature">) =>
 
 const linking = {
   prefixes: [],
-  config: { screens: { Login: "connexion", Accueil: "", Hub: "gestion", Historique: "historique", Assistant: "assistant", Profil: "profil", Feature: "fonction/:key" } },
+  config: { screens: { Login: "connexion", Adhesion: "adhesion", Accueil: "", Hub: "gestion", Historique: "historique", Assistant: "assistant", Profil: "profil", Feature: "fonction/:key" } },
 };
 
 /** Non connecté → connexion ; connecté → espace du rôle (une pile, coque Workspace). */
@@ -47,6 +48,7 @@ export default function RootNavigator() {
       {!user ? (
         <AuthStack.Navigator screenOptions={{ headerShown: false }}>
           <AuthStack.Screen name="Login" component={LoginScreen} />
+          <AuthStack.Screen name="Adhesion" component={AdhesionScreen} />
         </AuthStack.Navigator>
       ) : (
         <AppStack.Navigator key={espace ?? "none"} screenOptions={{ headerShown: false, animation: "fade" }}>

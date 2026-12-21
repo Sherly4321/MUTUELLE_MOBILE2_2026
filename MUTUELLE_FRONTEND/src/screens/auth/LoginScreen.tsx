@@ -7,6 +7,9 @@ import { COLORS, FONTS, RADIUS, SHADOW, TYPOGRAPHY, withAlpha } from "../../them
 import { useResponsive } from "../../theme/useResponsive";
 import { businessError, classifyServerError, invalidInputError } from "../../errors/classifyServerError";
 import { AccountKind, useSession } from "../../session/SessionContext";
+import { useNavigation } from "@react-navigation/native";
+import type { NativeStackNavigationProp } from "@react-navigation/native-stack";
+import type { AuthStackParamList } from "../../navigation/types";
 
 /**
  * Connexion (POST /api/auth/login-administration ou /api/auth/login-membre).
@@ -14,6 +17,7 @@ import { AccountKind, useSession } from "../../session/SessionContext";
  */
 export default function LoginScreen() {
   const { connecter } = useSession();
+  const navigation = useNavigation<NativeStackNavigationProp<AuthStackParamList>>();
   const { isPhone } = useResponsive();
   const insets = useSafeAreaInsets();
   const [kind, setKind] = useState<AccountKind>("administration");
@@ -93,6 +97,7 @@ export default function LoginScreen() {
       {error ? <ServerErrorView error={error} mode="inline" title="Connexion impossible" onRetry={submit} /> : null}
 
       <Button title="Se connecter" iconRight="arrow-up-right" onPress={submit} loading={loading} fullWidth style={{ marginTop: 22 }} />
+      <Button title="Pas encore membre ? Demander mon adhésion" variant="ghost" icon="user-plus" onPress={() => navigation.navigate("Adhesion")} fullWidth style={{ marginTop: 8 }} />
     </View>
   );
 

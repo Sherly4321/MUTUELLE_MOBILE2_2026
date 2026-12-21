@@ -121,6 +121,12 @@ export const ROUTES = {
   operation: r("GET", "/api/operations/{id}", "L16"),
   ecrituresFilles: r("GET", "/api/operations/{id}/ecritures-filles", "L16"),
 
+  // Demandes d'adhésion (réunion §3.11) — POST public, le reste réservé au SG
+  soumettreAdhesion: r("POST", "/api/adhesions", "L3"),
+  adhesions: r("GET", "/api/adhesions", "L3"),
+  validerAdhesion: r("POST", "/api/adhesions/{id}/valider", "L3"),
+  rejeterAdhesion: r("POST", "/api/adhesions/{id}/rejeter", "L3"),
+
   // Paramètres, postes, types d'aide
   parametres: r("GET", "/api/parametres", "L13"),
   modifierParametres: r("PUT", "/api/parametres", "L13"),

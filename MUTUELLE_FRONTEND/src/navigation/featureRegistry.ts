@@ -8,7 +8,7 @@ import { RouteKey, isServed } from "../api/contract";
 import type { Tone } from "../theme/tokens";
 
 export type FeatureKey =
-  | "membres" | "inscriptions" | "solidarite" | "epargne" | "prets" | "remboursements" | "assistance"
+  | "membres" | "adhesions" | "inscriptions" | "solidarite" | "epargne" | "prets" | "remboursements" | "assistance"
   | "sessions" | "exercices" | "renflouement" | "depenses" | "bilans" | "historique" | "parametres";
 
 export interface Feature {
@@ -24,6 +24,7 @@ export interface Feature {
 
 export const FEATURES: Feature[] = [
   { key: "membres", label: "Membres", description: "Fiches, création, désactivation", icon: "users", tone: "mint", lot: "L2", routes: ["membres", "membre"] },
+  { key: "adhesions", label: "Demandes d'adhésion", description: "Formulaire en ligne, validation, parrainage", icon: "user-check", tone: "blue", lot: "L3", routes: ["adhesions", "validerAdhesion"] },
   { key: "inscriptions", label: "Inscriptions", description: "Adhésions et frais d'inscription", icon: "user-plus", tone: "blue", lot: "L3", routes: ["versements", "versementInscription"] },
   { key: "solidarite", label: "Solidarité", description: "Cotisations par tranches", icon: "heart", tone: "lavender", lot: "L4", routes: ["versements", "versementSolidarite"] },
   { key: "epargne", label: "Épargne", description: "Dépôts et retraits", icon: "briefcase", tone: "mint", lot: "L10", routes: ["versements", "versementEpargne", "demandeRetrait"] },

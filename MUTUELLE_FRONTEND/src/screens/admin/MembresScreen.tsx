@@ -124,6 +124,7 @@ const MemberDetail: React.FC<{ membre: Membre; onClose: () => void; onEdit: () =
   const dettes = useQuery({ queryKey: ["dettes", membre.id], queryFn: () => membresApi.dettes(membre.id), retry: 0 });
   const solde = useQuery({ queryKey: ["solde", membre.id], queryFn: () => membresApi.soldeTotal(membre.id), retry: 0 });
   const m = fresh.data ?? membre;
+  const membres = useMembres();
   return (
     <Modal visible title={fullName(m)} onClose={onClose}>
       <Text style={styles.muted}>{m.couriel}</Text>
@@ -135,6 +136,7 @@ const MemberDetail: React.FC<{ membre: Membre; onClose: () => void; onEdit: () =
         <KeyValue label="Solde total (épargne + intérêts)" value={solde.data ? fcfa(solde.data.soldeTotal) : solde.isLoading ? "…" : "—"} strong />
         <KeyValue label="Épargne" value={fcfa(solde.data?.epargne ?? m.epargne)} />
         <KeyValue label="Intérêts" value={fcfa(solde.data?.interet ?? m.interet)} />
+        <KeyValue label="Parrain" value={m.parrainId ? fullName(membres.data?.find((x) => x.id === m.parrainId)) || "Membre" : "Aucun"} />
       </InfoBox>
       <Text style={styles.section}>Dettes</Text>
       {dettes.data ? (

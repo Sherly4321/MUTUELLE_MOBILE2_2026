@@ -54,6 +54,8 @@ class ReglesReunionTests {
     @Autowired private DettesMembreService dettesMembreService;
     @Autowired private SimulationClock horloge;
     @Autowired private PasswordService passwordService;
+    @Autowired private AdhesionService adhesionService;
+    @Autowired private DemandeAdhesionRepository demandeAdhesionRepository;
     @Autowired private com.mutuelle.api.controller.AuthController authController;
 
     private int compteur = 0;
@@ -78,6 +80,7 @@ class ReglesReunionTests {
     @AfterEach
     void nettoyer() {
         horloge.reset();
+        demandeAdhesionRepository.deleteAll();
         operationRepository.deleteAll();
         renflouementRepository.deleteAll();
         depenseRepository.deleteAll();
@@ -374,5 +377,49 @@ class ReglesReunionTests {
         m.mettreAJourEtat();
         membreRepository.save(m);
         assertEquals(200, authController.loginMembre(login).getStatusCode().value());
+    }
+
+    // ----- Lot 2 : demande d'adhésion en ligne, validation par le SG, parrainage (§3.11) -----
+
+    @Test
+    @DisplayName("Une demande d'adhésion validée par le SG crée le membre, avec son parrain et un mot de passe propre")
+    void adhesionValideeAvecParrain() {
+        Membre parrain = membreAJour("0");
+        DemandeAdhesion d = adhesionService.soumettre(com.mutuelle.api.dto.DemandeAdhesionRequest.builder()
+                .nom("Candidat").prenom("Nouveau").couriel("Candidat@Test.cm").telephone("677123456")
+                .parrain(parrain.getCouriel()).build());
+        assertEquals(StatutAdhesion.EN_ATTENTE, d.getStatut());
+        assertEquals(parrain.getId(), d.getParrainId());
+        assertTrue(membreRepository.findByCouriel("candidat@test.cm").isEmpty(),
+                "Le candidat ne devient pas membre avant la validation du SG.");
+
+        // Pas de seconde demande en attente pour le même courriel.
+        assertThrows(IllegalArgumentException.class, () -> adhesionService.soumettre(
+                com.mutuelle.api.dto.DemandeAdhesionRequest.builder()
+                        .nom("Doublon").couriel("candidat@test.cm").telephone("677123457").build()));
+
+        AdhesionService.Validation v = adhesionService.valider(d.getId());
+        assertNotNull(v.membre().getMotDePasseInitial());
+        Membre cree = membreRepository.findByCouriel("candidat@test.cm").orElseThrow();
+        assertEquals(parrain.getId(), cree.getParrainId());
+        assertEquals(StatutAdhesion.VALIDEE, demandeAdhesionRepository.findById(d.getId()).orElseThrow().getStatut());
+        assertTrue(membreService.loginMembre("candidat@test.cm", v.membre().getMotDePasseInitial()).isPresent());
+
+        // Une demande déjà traitée ne peut plus être validée ni rejetée.
+        assertThrows(IllegalStateException.class, () -> adhesionService.rejeter(d.getId(), "trop tard"));
+    }
+
+    @Test
+    @DisplayName("Demande d'adhésion : parrain inconnu refusé, rejet sans création de membre")
+    void adhesionRejetee() {
+        assertThrows(IllegalArgumentException.class, () -> adhesionService.soumettre(
+                com.mutuelle.api.dto.DemandeAdhesionRequest.builder()
+                        .nom("X").couriel("x@test.cm").telephone("677000111").parrain("inconnu@test.cm").build()));
+        DemandeAdhesion d = adhesionService.soumettre(com.mutuelle.api.dto.DemandeAdhesionRequest.builder()
+                .nom("Y").couriel("y@test.cm").telephone("677000112").build());
+        DemandeAdhesion r = adhesionService.rejeter(d.getId(), "Dossier incomplet");
+        assertEquals(StatutAdhesion.REJETEE, r.getStatut());
+        assertEquals("Dossier incomplet", r.getMotifRejet());
+        assertTrue(membreRepository.findByCouriel("y@test.cm").isEmpty());
     }
 }

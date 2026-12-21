@@ -33,6 +33,8 @@ export interface Membre {
   dateDerniereConnexion?: string | null;
   /** Renvoyé une seule fois, à la création du compte. */
   motDePasseInitial?: string;
+  /** Membre parrain (réunion §3.11). */
+  parrainId?: string | null;
 }
 
 export type IntitulePoste = "SECRETAIRE_GENERAL" | "TRESORIER" | "PRESIDENT" | string;
@@ -261,4 +263,30 @@ export interface BilanResponse {
   pretsEnCours: { nombre: number; montantTotal: number; resteDu: number };
   session?: { agapePreleve: number; aidesVersees: number; interetsAccumules: number; interetsRedistribues: number } | null;
   calculeLe?: string;
+}
+
+/** Demande d'adhésion en ligne (réunion §3.11). */
+export type StatutAdhesion = "EN_ATTENTE" | "VALIDEE" | "REJETEE";
+export interface DemandeAdhesion {
+  id: string;
+  nom: string;
+  prenom?: string | null;
+  couriel: string;
+  telephone: string;
+  message?: string | null;
+  parrainId?: string | null;
+  parrainNom?: string | null;
+  statut: StatutAdhesion;
+  motifRejet?: string | null;
+  membreId?: string | null;
+  dateDemande: string;
+  dateTraitement?: string | null;
+}
+export interface DemandeAdhesionForm {
+  nom: string;
+  prenom?: string;
+  couriel: string;
+  telephone: string;
+  parrain?: string;
+  message?: string;
 }

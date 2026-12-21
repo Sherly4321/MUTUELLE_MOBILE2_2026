@@ -6,7 +6,7 @@ import { callRoute } from "../api/client";
 import type {
   BilanResponse, Depense, DettesResponse, EligibilityResponse, Exercice, InteretsEtat, LoginResponse, Membre, NatureDepense, OperationResponse,
   ParametresAide, ParametresGeneraux, Pret, Poste, RaisonVersement, RecouvrementResultat, Remboursement, Renflouement, RenflouementCalcul,
-  RepartitionInteret, Sortie, SoldeTotalResponse, Versement,
+  RepartitionInteret, Sortie, SoldeTotalResponse, Versement, DemandeAdhesion, DemandeAdhesionForm, StatutAdhesion,
 } from "../types";
 
 const id = (value: string) => ({ id: value });
@@ -131,4 +131,12 @@ export const depensesApi = {
 export const interetsApi = {
   etat: () => callRoute<InteretsEtat>("interets"),
   repartir: () => callRoute<RepartitionInteret>("repartirInterets"),
+};
+
+export const adhesionsApi = {
+  soumettre: (body: DemandeAdhesionForm) => callRoute<DemandeAdhesion>("soumettreAdhesion", { body }),
+  lister: (statut?: StatutAdhesion) => callRoute<DemandeAdhesion[]>("adhesions", { query: { statut } }),
+  valider: (did: string) =>
+    callRoute<{ success: boolean; message: string; demande: DemandeAdhesion; membre: Membre }>("validerAdhesion", { params: id(did) }),
+  rejeter: (did: string, motif?: string) => callRoute<DemandeAdhesion>("rejeterAdhesion", { params: id(did), body: { motif } }),
 };

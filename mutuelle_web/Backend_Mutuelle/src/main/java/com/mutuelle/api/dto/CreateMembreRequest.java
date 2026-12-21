@@ -32,4 +32,7 @@ public class CreateMembreRequest {
     private String photo;
 
     private Boolean inscriptionPayee;
+
+    /** Membre parrain (facultatif, Bilan réunion §3.11). */
+    private String parrainId;
 }
