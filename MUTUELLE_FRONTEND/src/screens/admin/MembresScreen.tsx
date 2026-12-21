@@ -25,6 +25,7 @@ export default function MembresScreen({ breadcrumb }: { breadcrumb: string[] }) 
   const [detail, setDetail] = useState<Membre | null>(null);
   const [form, setForm] = useState<null | { mode: "create" | "edit"; m?: Membre }>(null);
   const op = useOperation();
+  const [credentials, setCredentials] = useState<Membre | null>(null);
 
   const etats = useMemo(() => [...new Set((membres.data ?? []).map((m) => m.etat).filter(Boolean) as string[])].sort(), [membres.data]);
   const rows = (membres.data ?? []).filter((m) =>
@@ -80,12 +81,43 @@ export default function MembresScreen({ breadcrumb }: { breadcrumb: string[] }) 
           run: () => (form.mode === "create" ? membresApi.creer(body) : membresApi.modifier(form.m!.id, { ...body, photo: form.m?.photo ?? null })),
           success: form.mode === "create" ? "Membre créé" : "Membre mis à jour",
           successMessage: form.mode === "create" ? "Le membre a été ajouté à la mutuelle." : undefined,
+          onDone: form.mode === "create" ? (r) => setCredentials(r as Membre) : undefined,
         });
       }} /> : null}
+      {credentials ? <CredentialsModal membre={credentials} onClose={() => setCredentials(null)} /> : null}
       {op.element}
     </Page>
   );
 }
+
+/** Identifiants générés à la création : affichés une seule fois au SG, à transmettre au membre. */
+export const CredentialsModal: React.FC<{ membre: Membre; onClose: () => void }> = ({ membre, onClose }) => {
+  const [copied, setCopied] = useState(false);
+  const text = `Identifiant : ${membre.couriel}\nMot de passe : ${membre.motDePasseInitial ?? ""}`;
+  const clipboard = (globalThis as { navigator?: { clipboard?: { writeText?: (t: string) => Promise<void> } } }).navigator?.clipboard;
+  return (
+    <Modal visible title="Membre créé" onClose={onClose}>
+      <View style={{ gap: 12 }}>
+        <Text style={[TYPOGRAPHY.body, { color: COLORS.foreground }]}>
+          Transmettez ces identifiants à {fullName(membre)}. Le mot de passe ne sera plus affiché : le membre pourra le changer depuis son profil.
+        </Text>
+        <InfoBox>
+          <View style={{ gap: 6 }}>
+            <KeyValue label="Identifiant" value={membre.couriel} />
+            <KeyValue label="Mot de passe" value={membre.motDePasseInitial ?? "—"} strong />
+          </View>
+        </InfoBox>
+        <View style={{ flexDirection: "row", gap: 8, justifyContent: "flex-end", flexWrap: "wrap" }}>
+          {clipboard?.writeText ? (
+            <Button title={copied ? "Copié" : "Copier"} icon={copied ? "check" : "copy"} variant="secondary"
+              onPress={() => { clipboard.writeText!(text).then(() => setCopied(true)).catch(() => {}); }} />
+          ) : null}
+          <Button title="Terminé" onPress={onClose} />
+        </View>
+      </View>
+    </Modal>
+  );
+};
 
 const MemberDetail: React.FC<{ membre: Membre; onClose: () => void; onEdit: () => void; onToggle: () => void; readOnly: boolean }> = ({ membre, onClose, onEdit, onToggle, readOnly }) => {
   const fresh = useQuery({ queryKey: ["membre", membre.id], queryFn: () => membresApi.lire(membre.id) });

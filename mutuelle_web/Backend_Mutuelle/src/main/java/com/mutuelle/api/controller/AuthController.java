@@ -28,6 +28,17 @@ public class AuthController {
     @PostMapping("/login-membre")
     public ResponseEntity<LoginResponse> loginMembre(@Valid @RequestBody LoginRequest request) {
         Optional<Membre> membreOpt = membreService.loginMembre(request.getLogin(), request.getPassword());
+        if (membreOpt.isPresent() && membreOpt.get().isConnexionBloquee()) {
+            Membre m = membreOpt.get();
+            String message = Boolean.FALSE.equals(m.getActif()) && !"Inactif".equals(m.getEtat())
+                    ? "Votre compte est désactivé. Contactez l'administrateur de la mutuelle."
+                    : "Votre inscription est caduque : votre dette dépasse le seuil autorisé. "
+                            + "Contactez l'administrateur pour régler vos dettes.";
+            return ResponseEntity.status(HttpStatus.FORBIDDEN).body(LoginResponse.builder()
+                    .success(false)
+                    .message(message)
+                    .build());
+        }
         if (membreOpt.isPresent()) {
             return ResponseEntity.ok(LoginResponse.builder()
                     .success(true)

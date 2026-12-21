@@ -31,6 +31,8 @@ export interface Membre {
   expirationConfirmationCouriel?: string | null;
   dateCreation?: string;
   dateDerniereConnexion?: string | null;
+  /** Renvoyé une seule fois, à la création du compte. */
+  motDePasseInitial?: string;
 }
 
 export type IntitulePoste = "SECRETAIRE_GENERAL" | "TRESORIER" | "PRESIDENT" | string;

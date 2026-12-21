@@ -160,4 +160,19 @@ public class Membre {
                 ? "Votre inscription est caduque. Contactez l'administrateur pour régler vos dettes."
                 : null;
     }
+
+    /**
+     * Mot de passe en clair généré à la création, renvoyé une seule fois au SG
+     * dans la réponse de création. Jamais enregistré en base.
+     */
+    @jakarta.persistence.Transient
+    @com.fasterxml.jackson.annotation.JsonInclude(com.fasterxml.jackson.annotation.JsonInclude.Include.NON_NULL)
+    private String motDePasseInitial;
+
+    /** Connexion interdite : compte désactivé ou inscription caduque (dette > seuil). */
+    @com.fasterxml.jackson.annotation.JsonIgnore
+    public boolean isConnexionBloquee() {
+        mettreAJourEtat();
+        return Boolean.FALSE.equals(this.actif) || "Inactif".equals(this.etat);
+    }
 }

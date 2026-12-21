@@ -53,6 +53,8 @@ class ReglesReunionTests {
     @Autowired private ParametresGenerauxService parametresService;
     @Autowired private DettesMembreService dettesMembreService;
     @Autowired private SimulationClock horloge;
+    @Autowired private PasswordService passwordService;
+    @Autowired private com.mutuelle.api.controller.AuthController authController;
 
     private int compteur = 0;
 
@@ -323,5 +325,54 @@ class ReglesReunionTests {
 
         // Plus rien à recouvrer
         assertThrows(IllegalStateException.class, () -> recouvrementService.recouvrerSurEpargne(m.getId()));
+    }
+
+    // ----- Lot 1 : identifiants aléatoires et connexion des membres inactifs (§3.6, §3.11) -----
+
+    @Test
+    @DisplayName("Chaque membre créé reçoit un mot de passe aléatoire différent, qui permet de se connecter")
+    void motsDePasseAleatoires() {
+        Membre a = membreAJour("0");
+        Membre b = membreAJour("0");
+        Membre creeA = membreRepository.findById(a.getId()).orElseThrow();
+        Membre creeB = membreRepository.findById(b.getId()).orElseThrow();
+        assertNotEquals(creeA.getMotDePasse(), creeB.getMotDePasse());
+        assertFalse(passwordService.matches("MonMot2Passe!", creeA.getMotDePasse()));
+
+        Membre cree = membreService.enregistrerMembre(CreateMembreRequest.builder()
+                .nom("Clair").prenom("Mot").couriel("clair@test.cm").telephone("677888777").build());
+        String clair = cree.getMotDePasseInitial();
+        assertNotNull(clair);
+        assertEquals(10, clair.length());
+        assertTrue(membreService.loginMembre("clair@test.cm", clair).isPresent());
+        for (int i = 0; i < 50; i++) {
+            assertNotEquals(passwordService.genererMotDePasse(), passwordService.genererMotDePasse());
+        }
+    }
+
+    @Test
+    @DisplayName("Un membre dont la dette dépasse 200 000 ne peut plus se connecter")
+    void inactifNePeutPasSeConnecter() {
+        Membre cree = membreService.enregistrerMembre(CreateMembreRequest.builder()
+                .nom("Dette").prenom("Lourde").couriel("dette@test.cm").telephone("677555444").build());
+        String clair = cree.getMotDePasseInitial();
+        Membre m = membreRepository.findById(cree.getId()).orElseThrow();
+        m.setDetteSolidarite(new BigDecimal("150000.00"));
+        m.setDetteRenflouement(new BigDecimal("55000.00"));
+        m.mettreAJourEtat();
+        membreRepository.save(m);
+
+        var login = new com.mutuelle.api.dto.LoginRequest();
+        login.setLogin("dette@test.cm");
+        login.setPassword(clair);
+        var reponse = authController.loginMembre(login);
+        assertEquals(403, reponse.getStatusCode().value());
+        assertTrue(reponse.getBody().getMessage().contains("caduque"));
+
+        // Sous le seuil : connexion acceptée.
+        m.setDetteRenflouement(new BigDecimal("50000.00"));
+        m.mettreAJourEtat();
+        membreRepository.save(m);
+        assertEquals(200, authController.loginMembre(login).getStatusCode().value());
     }
 }

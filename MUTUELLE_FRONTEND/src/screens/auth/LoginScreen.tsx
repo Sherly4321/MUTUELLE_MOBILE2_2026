@@ -33,7 +33,12 @@ export default function LoginScreen() {
       await connecter(login.trim().toLowerCase(), password, kind);
     } catch (e) {
       const c = classifyServerError(e);
-      setError(c.status === 401 ? { ...businessError(c.message), title: "Identifiants refusés" } : e);
+      setError(
+        c.status === 401 ? { ...businessError(c.message), title: "Identifiants refusés" }
+        // 403 : membre inactif (inscription caduque) ou compte désactivé — message du serveur.
+        : c.status === 403 ? { ...businessError(c.message), title: "Accès suspendu" }
+        : e,
+      );
     } finally {
       setLoading(false);
     }

@@ -60,9 +60,8 @@ public class MembreService {
         Optional<Membre> membreOpt = membreRepository.findByCouriel(email);
         if (membreOpt.isPresent()) {
             Membre membre = membreOpt.get();
-            if (Boolean.FALSE.equals(membre.getActif())) {
-                return Optional.empty();
-            }
+            // Un membre inactif ou désactivé est renvoyé aussi : AuthController refuse alors la
+            // connexion avec le message « inscription caduque » (Bilan réunion §3.6).
             if (passwordService.matches(password, membre.getMotDePasse())) {
                 return Optional.of(membre);
             }
@@ -184,10 +183,12 @@ public class MembreService {
                 .montantInscriptionApplique(parametres.getMontantInscription())
                 .build();
 
-        String clearPassword = "MonMot2Passe!";
+        // Mot de passe initial aléatoire, propre à chaque membre ; renvoyé une seule fois au SG.
+        String clearPassword = passwordService.genererMotDePasse();
         membre.setMotDePasse(passwordService.encode(clearPassword));
 
         Membre saved = membreRepository.save(membre);
+        saved.setMotDePasseInitial(clearPassword);
 
         parametres.setCaisseInscriptions(
                 parametres.getCaisseInscriptions() == null
@@ -195,7 +196,7 @@ public class MembreService {
                         : parametres.getCaisseInscriptions().add(parametres.getMontantInscription()));
         parametresGenerauxRepository.save(parametres);
 
-        log.info("[SG - Enregistrement Membre] Identifiants générés pour {} : inscription payée de {} FCFA", 
+        log.info("[SG - Enregistrement Membre] Compte créé pour {} : inscription payée de {} FCFA", 
                 request.getCouriel(), parametres.getMontantInscription());
 
         return saved;

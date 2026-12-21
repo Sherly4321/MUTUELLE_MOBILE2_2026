@@ -33,6 +33,8 @@ export function useOperation() {
     /** Verbe du bouton de confirmation ; par défaut, le titre de l'opération (ex. « Valider le versement »). */
     confirmLabel?: string;
     run: () => Promise<unknown>; success: string; successMessage?: string;
+    /** Appelé avec la réponse du serveur, après succès (ex. afficher les identifiants générés). */
+    onDone?: (result: unknown) => void;
   }>(null);
   const [busy, setBusy] = useState(false);
   const [done, setDone] = useState<null | { title: string; message?: string }>(null);
@@ -50,7 +52,11 @@ export function useOperation() {
       await qc.invalidateQueries();
       const serverMessage = result && typeof result === "object" && typeof (result as { message?: unknown }).message === "string"
         ? (result as { message: string }).message : undefined;
-      setDone({ title: pending.success, message: pending.successMessage ?? serverMessage });
+      if (pending.onDone) {
+        pending.onDone(result);
+      } else {
+        setDone({ title: pending.success, message: pending.successMessage ?? serverMessage });
+      }
       setPending(null);
     } catch (e) {
       setPending(null);
