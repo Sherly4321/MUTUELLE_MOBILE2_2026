@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Button, Icon, ServerErrorView, TextField } from "../../components/ui";
@@ -6,6 +6,7 @@ import { Logo } from "../../components/layout/Logo";
 import { COLORS, FONTS, RADIUS, SHADOW, TYPOGRAPHY, withAlpha } from "../../theme/tokens";
 import { useResponsive } from "../../theme/useResponsive";
 import { businessError, classifyServerError, invalidInputError } from "../../errors/classifyServerError";
+import { isNetworkError, reveillerServeur } from "../../api/client";
 import { AccountKind, useSession } from "../../session/SessionContext";
 import { useNavigation } from "@react-navigation/native";
 import type { NativeStackNavigationProp } from "@react-navigation/native-stack";
@@ -25,6 +26,16 @@ export default function LoginScreen() {
   const [password, setPassword] = useState("");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<unknown>(null);
+  /** Message affiché pendant que le serveur se réveille (offre gratuite de Render). */
+  const [reveil, setReveil] = useState<string | null>(null);
+  const monte = useRef(true);
+
+  // Dès l'ouverture de la page, on réveille le serveur pendant que l'utilisateur saisit ses identifiants.
+  useEffect(() => {
+    monte.current = true;
+    reveillerServeur().catch(() => {});
+    return () => { monte.current = false; };
+  }, []);
 
   const submit = async () => {
     setError(null);
@@ -33,8 +44,20 @@ export default function LoginScreen() {
       return;
     }
     setLoading(true);
+    const debut = Date.now();
     try {
-      await connecter(login.trim().toLowerCase(), password, kind);
+      // Serveur endormi : on attend son réveil et on réessaie, jusqu'à 3 minutes, au lieu d'accuser la connexion.
+      for (;;) {
+        try {
+          await connecter(login.trim().toLowerCase(), password, kind);
+          break;
+        } catch (e) {
+          if (!isNetworkError(e) || Date.now() - debut > 180000 || !monte.current) throw e;
+          setReveil("Le serveur de la mutuelle se réveille (cela peut prendre 2 à 3 minutes). Nouvelle tentative automatique…");
+          const pret = await reveillerServeur(Math.max(10000, 180000 - (Date.now() - debut)));
+          if (!pret || !monte.current) throw e;
+        }
+      }
     } catch (e) {
       const c = classifyServerError(e);
       setError(
@@ -44,7 +67,7 @@ export default function LoginScreen() {
         : e,
       );
     } finally {
-      setLoading(false);
+      if (monte.current) { setLoading(false); setReveil(null); }
     }
   };
 
@@ -94,6 +117,12 @@ export default function LoginScreen() {
         autoCapitalize="none" keyboardType="email-address" autoComplete="username" placeholder={kind === "administration" ? "poste@mutuelle.cm" : "nom@exemple.com"} />
       <TextField label="Mot de passe" value={password} onChangeText={setPassword} secureTextEntry autoComplete="password" onSubmitEditing={submit} placeholder="••••••••" />
 
+      {reveil ? (
+        <View style={styles.reveil} accessibilityRole="alert">
+          <Icon name="clock" size={15} color={COLORS.primary} />
+          <Text style={styles.reveilText}>{reveil}</Text>
+        </View>
+      ) : null}
       {error ? <ServerErrorView error={error} mode="inline" title="Connexion impossible" onRetry={submit} /> : null}
 
       <Button title="Se connecter" iconRight="arrow-up-right" onPress={submit} loading={loading} fullWidth style={{ marginTop: 22 }} />
@@ -119,6 +148,8 @@ export default function LoginScreen() {
 }
 
 const styles = StyleSheet.create({
+  reveil: { flexDirection: "row", gap: 8, alignItems: "flex-start", marginTop: 12, padding: 10, borderRadius: RADIUS.md, backgroundColor: withAlpha(COLORS.primary, "14") },
+  reveilText: { flex: 1, ...TYPOGRAPHY.small, color: COLORS.foreground },
   root: { flex: 1, backgroundColor: COLORS.background },
   split: { flex: 1, flexDirection: "row" },
   brand: { backgroundColor: COLORS.banner, padding: 28, overflow: "hidden" },

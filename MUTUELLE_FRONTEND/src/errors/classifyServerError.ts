@@ -37,7 +37,7 @@ const DEFAULT_MESSAGES: Record<ServerErrorKind, string> = {
   invalid: "Certaines informations saisies ne sont pas valides.",
   business: "L'opération a été refusée.",
   forbidden: "Votre rôle ne permet pas cette action.",
-  outage: "Impossible de joindre la mutuelle. Vérifiez votre connexion Internet puis réessayez.",
+  outage: "Impossible de joindre la mutuelle : le serveur est peut-être en train de redémarrer, ou la connexion Internet est coupée. Réessayez dans un instant.",
 };
 
 /** Mots qui trahissent un message technique : on ne les montre jamais à l'utilisateur. */
@@ -122,7 +122,7 @@ export function classifyServerError(error: unknown): ClassifiedError {
     return build("outage", "Le service démarre peut-être (jusqu'à une minute). Patientez puis réessayez.", { title: "Réponse trop lente" });
   }
   if (err.network) {
-    return build("outage", "Impossible de joindre la mutuelle. Vérifiez votre connexion Internet puis réessayez.", { title: "Pas de connexion" });
+    return build("outage", "Impossible de joindre la mutuelle : le serveur est peut-être en train de redémarrer, ou la connexion Internet est coupée. Réessayez dans un instant.", { title: "Serveur injoignable" });
   }
   if (status === 401 || status === 403) {
     return build("forbidden", cleanMessage(rawMessage, "forbidden"), { status, code });

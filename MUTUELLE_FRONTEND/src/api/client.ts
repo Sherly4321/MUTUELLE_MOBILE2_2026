@@ -187,6 +187,33 @@ onNetworkChange(() => {
 });
 onReconnect(() => onFreshData());
 
+/**
+ * Réveil du serveur : sur l'offre gratuite de Render, il s'endort quand personne ne l'utilise
+ * et met jusqu'à 2 à 3 minutes à redémarrer. Un seul appel en cours à la fois ; résout true
+ * dès que le serveur répond, false s'il ne répond toujours pas après le délai.
+ */
+let reveil: Promise<boolean> | null = null;
+export function reveillerServeur(delaiMs = 180000): Promise<boolean> {
+  if (reveil) return reveil;
+  const fin = Date.now() + delaiMs;
+  reveil = (async () => {
+    while (Date.now() < fin) {
+      try {
+        await http.get("/api/hello", { timeout: Math.max(5000, Math.min(60000, fin - Date.now())) });
+        markOnline();
+        return true;
+      } catch (e) {
+        const err = e as Partial<ApiError>;
+        // Le serveur a répondu (même par une erreur) : il est réveillé.
+        if (err && typeof err.status === "number" && err.status > 0) return true;
+        await new Promise((r) => setTimeout(r, 4000));
+      }
+    }
+    return false;
+  })().finally(() => { setTimeout(() => { reveil = null; }, 0); });
+  return reveil;
+}
+
 /** URL absolue d'une route servie (ex. export d'un bilan ouvert dans le navigateur). */
 export function absoluteUrl(key: RouteKey, params: Record<string, string | number> = {},
   query: Record<string, string | undefined> = {}): string {
