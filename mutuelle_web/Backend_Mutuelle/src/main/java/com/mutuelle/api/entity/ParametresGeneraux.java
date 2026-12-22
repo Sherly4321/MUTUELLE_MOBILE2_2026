@@ -117,4 +117,13 @@ public class ParametresGeneraux {
     @Column(name = "singleton_guard", nullable = false, unique = true)
     @Builder.Default
     private Byte singletonGuard = 1;
+
+    /** Thème de la mutuelle (lot 10) : palette choisie par la secrétaire générale. */
+    @Column(name = "theme_palette", nullable = false, length = 30)
+    @Builder.Default
+    private String themePalette = "orange";
+
+    /** Couleur principale #RRGGBB quand la palette est « personnalise ». */
+    @Column(name = "theme_primaire", length = 7)
+    private String themePrimaire;
 }

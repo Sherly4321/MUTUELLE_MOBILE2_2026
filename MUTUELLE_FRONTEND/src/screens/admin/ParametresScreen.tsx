@@ -8,6 +8,7 @@ import { COLORS, TYPOGRAPHY } from "../../theme/tokens";
 import { useResponsive } from "../../theme/useResponsive";
 import { parametresApi } from "../../services/api";
 import { useOperation } from "../common";
+import { useSession } from "../../session/SessionContext";
 import type { ParametresGeneraux } from "../../types";
 import { fcfa, percent } from "../../utils/format";
 
@@ -41,6 +42,7 @@ const show = (f: Field, v: unknown) => f.kind === "fcfa" ? fcfa(v) : f.kind === 
 
 /** Paramètres globaux (L13) : GET /api/parametres, PUT /api/parametres (Secrétaire générale ; bornes vérifiées par le serveur). */
 export default function ParametresScreen({ breadcrumb }: { breadcrumb: string[] }) {
+  const { user } = useSession();
   const q = useQuery({ queryKey: ["parametres"], queryFn: parametresApi.lire });
   const [edit, setEdit] = useState(false);
   const op = useOperation();
@@ -60,7 +62,8 @@ export default function ParametresScreen({ breadcrumb }: { breadcrumb: string[] 
           ))}
         </View>
       </AsyncContent>
-      <AppearancePanel style={{ marginTop: 16 }} />
+      {/* Seule la secrétaire générale choisit le thème de la mutuelle. */}
+      {user?.role === "SG" ? <AppearancePanel style={{ marginTop: 16 }} /> : null}
       {edit && q.data ? <EditForm initial={q.data} onClose={() => setEdit(false)} onSubmit={(next, changes) => {
         setEdit(false);
         op.ask({ title: "Enregistrer les paramètres", message: changes.length ? undefined : "Aucune valeur modifiée.", details: changes,

@@ -2,7 +2,6 @@ import React, { useState } from "react";
 import { StyleSheet, Text, View } from "react-native";
 import { useQuery } from "@tanstack/react-query";
 import { Avatar, Badge, Button, ConfirmDialog, InfoBox, KeyValue, Modal, Panel, PanelHeading, ScreenHeader, TextField } from "../../components/ui";
-import { AppearancePanel } from "./AppearancePanel";
 import { Page } from "../../components/layout/Page";
 import { COLORS, TYPOGRAPHY } from "../../theme/tokens";
 import { useResponsive } from "../../theme/useResponsive";
@@ -66,7 +65,6 @@ export default function ProfileScreen() {
           </View>
         </Panel>
       </View>
-      <AppearancePanel style={{ marginTop: 16 }} />
 
       <ConfirmDialog visible={logout} title="Se déconnecter ?" message="Vous devrez saisir à nouveau vos identifiants." confirmLabel="Se déconnecter" destructive
         onCancel={() => setLogout(false)} onConfirm={() => { setLogout(false); deconnecter(); }} />

@@ -20,7 +20,7 @@ export interface Palette {
   logoInk: string;
 }
 
-export type ThemeId = "orange" | "orange-clair" | "bleu-vert" | "vert" | "personnalise";
+export type ThemeId = "orange" | "orange-vif" | "orange-clair" | "bleu-vert" | "vert" | "personnalise";
 
 /** Orange par défaut : le plus clair qui garde un texte blanc lisible (contraste AA ≥ 4,5). */
 const ORANGE: Palette = {
@@ -42,6 +42,11 @@ const ORANGE: Palette = {
 
 export const PALETTES: Record<Exclude<ThemeId, "personnalise">, { label: string; description: string; palette: Palette }> = {
   orange: { label: "Orange", description: "Thème par défaut", palette: ORANGE },
+  "orange-vif": {
+    label: "Orange vif",
+    description: "#E73E01 ; texte blanc un peu moins contrasté",
+    palette: { ...ORANGE, primary: "#E73E01", logoInk: "#8A2600" },
+  },
   "orange-clair": {
     label: "Orange clair",
     description: "Plus lumineux ; texte blanc moins contrasté",

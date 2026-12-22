@@ -4,14 +4,16 @@ import { Button, Icon, Panel, PanelHeading } from "../../components/ui";
 import { COLORS, FONTS, RADIUS, TYPOGRAPHY } from "../../theme/tokens";
 import { PALETTES, Palette, ThemeChoice, ThemeId, contrast, isHex, paletteFor } from "../../theme/palettes";
 import { currentTheme, saveTheme } from "../../theme/themeStore";
+import { useSession } from "../../session/SessionContext";
 
-const SWATCHES = ["#B85A1C", "#C2410C", "#B45309", "#1F5FA8", "#1E6048", "#6D28D9", "#BE185D", "#0F766E"];
+const SWATCHES = ["#B85A1C", "#E73E01", "#C2410C", "#B45309", "#1F5FA8", "#1E6048", "#6D28D9", "#BE185D", "#0F766E"];
 
 /**
- * Apparence (réunion §3.15) : choix des couleurs de l'application, enregistré sur cet appareil.
- * Thème par défaut : orange ; le bleu et vert demandé par l'enseignante reste disponible.
+ * Apparence de la mutuelle (lot 10) : choisie par la secrétaire générale, appliquée à tous les comptes.
+ * Thème par défaut : orange ; « Orange vif » (#E73E01) et le bleu et vert de l'enseignante restent disponibles.
  */
 export const AppearancePanel: React.FC<{ style?: object }> = ({ style }) => {
+  const { user } = useSession();
   const saved = currentTheme();
   const [choice, setChoice] = useState<ThemeChoice>(saved);
   const [hex, setHex] = useState(saved.custom ?? "#B85A1C");
@@ -29,8 +31,10 @@ export const AppearancePanel: React.FC<{ style?: object }> = ({ style }) => {
   const apply = async () => {
     setBusy(true);
     try {
-      const reloaded = await saveTheme(choice);
-      if (!reloaded) setInfo("Thème enregistré : il s'appliquera au prochain démarrage de l'application.");
+      const reloaded = await saveTheme(choice, user?.id ?? "");
+      if (!reloaded) setInfo("Thème de la mutuelle enregistré : il s'appliquera au prochain démarrage de l'application, pour tous les membres.");
+    } catch (e) {
+      setInfo(e instanceof Error ? e.message : "Changement de thème impossible.");
     } finally {
       setBusy(false);
     }
@@ -43,7 +47,7 @@ export const AppearancePanel: React.FC<{ style?: object }> = ({ style }) => {
 
   return (
     <Panel style={style}>
-      <PanelHeading title="Apparence" subtitle="Couleurs de l'application sur cet appareil." />
+      <PanelHeading title="Apparence de la mutuelle" subtitle="Couleurs de l'application pour tous les membres et postes." />
       <View style={styles.pad}>
         <View style={styles.grid}>
           {options.map((o) => {

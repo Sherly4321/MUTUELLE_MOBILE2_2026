@@ -63,6 +63,7 @@ class ReglesReunionTests {
     @Autowired private PosteRepository posteRepository;
     @Autowired private AssistantService assistantService;
     @Autowired private SuiviAnnuelService suiviAnnuelService;
+    @Autowired private ApparenceService apparenceService;
     @Autowired private com.mutuelle.api.controller.AuthController authController;
 
     private int compteur = 0;
@@ -583,5 +584,26 @@ class ReglesReunionTests {
         Sortie s2 = sortieService.demanderPret(autre.getId(), new BigDecimal("5000"));
         sortieService.refuserSg(s2.getId());
         assertTrue(notificationService.lister(autre.getId(), null).stream().anyMatch(n -> n.getTitre().equals("Demande refusée")));
+    }
+
+    @Test
+    @DisplayName("Lot 10 : seul le SG change le thème de la mutuelle ; couleur contrôlée")
+    void themeDeLaMutuelle() {
+        assertEquals("orange", apparenceService.lire().palette());
+        Membre titulaire = membreAJour("0");
+        Poste sg = posteRepository.save(Poste.builder().intitule(IntitulePoste.SECRETAIRE_GENERAL)
+                .login("sg-theme@test.cm").motDePasse("x").membre(titulaire).dateCreation(LocalDateTime.now()).build());
+        Poste tr = posteRepository.save(Poste.builder().intitule(IntitulePoste.TRESORIER)
+                .login("tr-theme@test.cm").motDePasse("x").membre(membreAJour("0")).dateCreation(LocalDateTime.now()).build());
+
+        assertThrows(SecurityException.class, () -> apparenceService.modifier(tr.getId(), "orange-vif", null));
+        assertThrows(SecurityException.class, () -> apparenceService.modifier(null, "orange-vif", null));
+        assertThrows(IllegalArgumentException.class, () -> apparenceService.modifier(sg.getId(), "rose", null));
+        assertThrows(IllegalArgumentException.class, () -> apparenceService.modifier(sg.getId(), "personnalise", "E73E01"));
+
+        apparenceService.modifier(sg.getId(), "orange-vif", null);
+        assertEquals("orange-vif", apparenceService.lire().palette());
+        apparenceService.modifier(sg.getId(), "personnalise", "#e73e01");
+        assertEquals("#E73E01", apparenceService.lire().primaire());
     }
 }
