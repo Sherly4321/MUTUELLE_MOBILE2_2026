@@ -53,6 +53,49 @@ public class SortieService {
     @Autowired
     private InteretService interetService;
 
+    @Autowired
+    private NotificationService notifications;
+
+    /** Libellé lisible d'une demande, pour les notifications. */
+    private String libelle(Sortie s) {
+        String r = s.getRaison() == null ? "" : s.getRaison();
+        if ("pret".equals(r)) return "demande d'emprunt de " + formatMontant(s.getMontant());
+        if ("retrait".equals(r)) return "demande de retrait de " + formatMontant(s.getMontant());
+        if (r.startsWith("aide_")) return "demande d'aide (" + r.substring(5).replace('_', ' ') + ")";
+        return "demande de " + formatMontant(s.getMontant());
+    }
+
+    private static String lienPoste(Sortie s) {
+        return s.getRaison() != null && s.getRaison().startsWith("aide_") ? "assistance" : "prets";
+    }
+
+    private void notifier(Sortie s, String titre, String message) {
+        try {
+            notifications.notifierMembre(s.getMembre().getId(), titre, message, "mes-demandes");
+        } catch (RuntimeException e) {
+            log.warn("[SORTIE] Notification non enregistrée : {}", e.getMessage());
+        }
+    }
+
+    private void notifierPoste(String role, Sortie s, String titre, String message) {
+        try {
+            notifications.notifierPoste(role, titre, message, lienPoste(s));
+        } catch (RuntimeException e) {
+            log.warn("[SORTIE] Notification non enregistrée : {}", e.getMessage());
+        }
+    }
+
+    private String nomMembre(Sortie s) {
+        Membre m = s.getMembre();
+        return ((m.getPrenom() != null ? m.getPrenom() + " " : "") + (m.getNom() != null ? m.getNom() : "")).trim();
+    }
+
+    /** À la création d'une demande : accusé de réception au membre, alerte au SG. */
+    private void notifierCreation(Sortie s) {
+        notifier(s, "Demande envoyée", "Votre " + libelle(s) + " a été transmise au secrétaire général.");
+        notifierPoste("SG", s, "Nouvelle demande à examiner", nomMembre(s) + " : " + libelle(s) + ".");
+    }
+
     private String formatMontant(BigDecimal montant) {
         if (montant == null) {
             return "0 FCFA";
@@ -179,6 +222,7 @@ public class SortieService {
         log.info("[SORTIE - CRÉATION] Nouvelle demande d'aide créée pour le membre {} (type: {}, montant: {}). Statut initial: {}",
                 membre.getCouriel(), typeAide, aideParam.getMontant(), saved.getStatut());
 
+        notifierCreation(saved);
         return saved;
     }
 
@@ -242,6 +286,11 @@ public class SortieService {
 
     @Transactional
     public Sortie demanderPret(String membreId, BigDecimal montant) {
+        return demanderPret(membreId, montant, null, null);
+    }
+
+    @Transactional
+    public Sortie demanderPret(String membreId, BigDecimal montant, String motif, Integer dureeMois) {
         Exercice exercice = exerciceService.requireExerciceEnCours();
         EligibilityResponse eligibility = verifierEligibilitePret(membreId);
         if (!eligibility.isEligible()) {
@@ -273,10 +322,18 @@ public class SortieService {
                             + ". Réessayez plus tard ou contactez le bureau.");
         }
 
+        Integer dureeMax = parametres.getDureeMaximaleEmprunt();
+        if (dureeMois != null && (dureeMois < 1 || (dureeMax != null && dureeMois > dureeMax))) {
+            throw new IllegalArgumentException("La durée de remboursement doit être comprise entre 1 et "
+                    + dureeMax + " mois.");
+        }
+
         Sortie sortie = Sortie.builder()
                 .montant(montant)
                 .membre(membre)
                 .exercice(exercice)
+                .motif(motif != null && !motif.isBlank() ? motif.trim() : null)
+                .dureeMois(dureeMois)
                 .raison("pret")
                 .statut(StatutSortie.en_attente_secretaire_general)
                 .build();
@@ -285,6 +342,7 @@ public class SortieService {
         log.info("[SORTIE - CRÉATION PRÊT] Nouvelle demande de prêt créée pour le membre {} (montant: {}). Statut initial: {}",
                 membre.getCouriel(), montant, saved.getStatut());
 
+        notifierCreation(saved);
         return saved;
     }
 
@@ -319,6 +377,7 @@ public class SortieService {
         log.info("[SORTIE - CRÉATION RETRAIT] Nouvelle demande de retrait créée pour le membre {} (montant: {}). Statut initial: {}",
                 membre.getCouriel(), montant, saved.getStatut());
 
+        notifierCreation(saved);
         return saved;
     }
 
@@ -336,6 +395,9 @@ public class SortieService {
         Sortie saved = sortieRepository.save(sortie);
         log.info("[SORTIE - VALIDATION SG] La demande d'aide {} a été acceptée par le SG. Statut actuel: {}",
                 sortieId, saved.getStatut());
+        notifier(saved, "Demande acceptée par le secrétaire général",
+                "Votre " + libelle(saved) + " a été acceptée par le secrétaire général. Elle attend le décaissement par le trésorier.");
+        notifierPoste("TR", saved, "Décaissement à faire", nomMembre(saved) + " : " + libelle(saved) + " acceptée par le SG.");
         return saved;
     }
 
@@ -353,6 +415,7 @@ public class SortieService {
         Sortie saved = sortieRepository.save(sortie);
         log.info("[SORTIE - REFUS SG] La demande d'aide {} a été refusée par le SG. Statut actuel: {}",
                 sortieId, saved.getStatut());
+        notifier(saved, "Demande refusée", "Votre " + libelle(saved) + " a été refusée par le secrétaire général.");
         return saved;
     }
 
@@ -371,6 +434,10 @@ public class SortieService {
         log.info("[SORTIE - VALIDATION TRÉSO] La sortie {} a été acceptée par le Trésorier. Statut actuel: {}",
                 sortieId, saved.getStatut());
 
+        if (saved.getRaison() == null || !"pret".equals(saved.getRaison())) {
+            notifier(saved, "Demande acceptée", "Votre " + libelle(saved)
+                    + " a été acceptée par le trésorier. Confirmez la réception quand vous aurez reçu les fonds.");
+        }
         // Pour un emprunt, la séquence s'arrête ici : décaissement + enregistrement du prêt.
         if (saved.getRaison() != null && "pret".equals(saved.getRaison())) {
             finaliserEmprunt(saved);
@@ -393,6 +460,7 @@ public class SortieService {
         Sortie saved = sortieRepository.save(sortie);
         log.info("[SORTIE - REFUS TRÉSO] La sortie {} a été refusée par le Trésorier. Statut actuel: {}",
                 sortieId, saved.getStatut());
+        notifier(saved, "Demande refusée", "Votre " + libelle(saved) + " a été refusée par le trésorier.");
         return saved;
     }
 
@@ -416,7 +484,8 @@ public class SortieService {
         log.info("[EMPRUNT - CAISSE] {} emprunté : {} retenus ({}), {} remis. Nouveau solde caisse épargne : {}",
                 montantPret, interets, tauxInteret, montantRemis, parametres.getCaisseEpargnes());
 
-        LocalDateTime dateEcheance = LocalDateTime.now().plusMonths(parametres.getDureeMaximaleEmprunt());
+        int duree = sortie.getDureeMois() != null ? sortie.getDureeMois() : parametres.getDureeMaximaleEmprunt();
+        LocalDateTime dateEcheance = LocalDateTime.now().plusMonths(duree);
         // Le membre rembourse le montant emprunté (et non le montant remis).
         BigDecimal montantARembourser = montantPret;
 
@@ -466,6 +535,10 @@ public class SortieService {
         BigDecimal detteActuelle = emprunteur.getDette() != null ? emprunteur.getDette() : BigDecimal.ZERO;
         emprunteur.setDette(detteActuelle.add(montantPret));
         membreRepository.save(emprunteur);
+        notifier(sortie, "Emprunt accordé",
+                "Votre emprunt de " + formatMontant(montantPret) + " est décaissé. Montant remis : " + formatMontant(montantRemis)
+                        + " (intérêt retenu : " + formatMontant(interets) + "). À rembourser avant le "
+                        + dateEcheance.toLocalDate().format(java.time.format.DateTimeFormatter.ofPattern("dd/MM/yyyy")) + ".");
         log.info("[EMPRUNT - DETTE] Dette du membre {} mise à jour : {}",
                 emprunteur.getCouriel(), emprunteur.getDette());
     }

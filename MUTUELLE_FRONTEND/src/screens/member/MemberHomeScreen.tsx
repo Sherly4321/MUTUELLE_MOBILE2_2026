@@ -3,7 +3,7 @@ import { StyleSheet, Text, View } from "react-native";
 import { useNavigation } from "@react-navigation/native";
 import { NativeStackNavigationProp } from "@react-navigation/native-stack";
 import { useQuery } from "@tanstack/react-query";
-import { AsyncContent, Badge, Banner, BottomNote, Icon, KeyValue, Panel, PanelHeading, PendingContractBadge, ScreenHeader, StatCard, toneForEtat } from "../../components/ui";
+import { AsyncContent, Badge, Banner, BottomNote, Button, Icon, KeyValue, Panel, PanelHeading, PendingContractBadge, ScreenHeader, StatCard, toneForEtat } from "../../components/ui";
 import { SuiviAnnuelPanel } from "../shared/SuiviAnnuelPanel";
 import { Page } from "../../components/layout/Page";
 import { COLORS, TYPOGRAPHY } from "../../theme/tokens";
@@ -16,7 +16,7 @@ import { amount, date, etatLabel, fcfa } from "../../utils/format";
 
 /**
  * Espace membre (mon-espace du design) : GET /api/membres/{id}, /solde-total, /dettes, /prets,
- * GET /api/operations/membre/{id}. Aucune action d'écriture hors profil (règle des 4 acteurs).
+ * GET /api/operations/membre/{id}. Le membre fait ses demandes (emprunt, retrait, aide) depuis « Mes demandes ».
  */
 export default function MemberHomeScreen() {
   const navigation = useNavigation<NativeStackNavigationProp<AppStackParamList>>();
@@ -36,7 +36,10 @@ export default function MemberHomeScreen() {
     <Page>
       <ScreenHeader breadcrumb={["Espace membre", "Mon tableau de bord"]} eyebrow="MON ESPACE PERSONNEL" live
         title={`Bonjour, ${user?.firstName ?? ""} ✦`} subtitle="Votre épargne, vos contributions et vos projets, en toute clarté."
-        actions={me.data?.etat ? <Badge label={`Membre ${etatLabel(me.data.etat).toLowerCase()}`} tone={toneForEtat(me.data.etat)} /> : undefined} />
+        actions={<>
+          {me.data?.etat ? <Badge label={`Membre ${etatLabel(me.data.etat).toLowerCase()}`} tone={toneForEtat(me.data.etat)} /> : null}
+          <Button title="Faire une demande" icon="send" onPress={() => navigation.navigate("Demandes")} />
+        </>} />
       {me.data?.etat === "Inactif" ? (
         <Banner icon="alert-octagon" eyebrow="Inscription caduque" title="Votre compte est inactif."
           text={me.data.messageEtat ?? "Contactez l'administrateur pour régler vos dettes."} />

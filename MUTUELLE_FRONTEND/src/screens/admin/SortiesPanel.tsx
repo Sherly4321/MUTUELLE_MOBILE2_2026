@@ -58,6 +58,8 @@ export const SortiesPanel: React.FC<{ title: string; subtitle: string; filter: (
           <KeyValue label="Membre" value={fullName(sel.membre)} />
           <KeyValue label="Montant" value={fcfa(sel.montant)} strong />
           <KeyValue label="Date" value={dateTime(sel.dateSortie)} />
+          {sel.motif ? <KeyValue label="Motif" value={sel.motif} /> : null}
+          {sel.dureeMois ? <KeyValue label="Durée souhaitée" value={`${sel.dureeMois} mois`} /> : null}
           <KeyValue label="Statut" value={<Badge label={STATUT_SORTIE_LABELS[sel.statut] ?? sel.statut} tone={toneForSortie(sel.statut)} />} />
           {op.canWrite ? (
             <View style={styles.actions}>

@@ -58,7 +58,8 @@ export const sortiesApi = {
   lister: () => callRoute<Sortie[]>("sorties"),
   enAttentePremierNiveau: () => callRoute<Sortie[]>("sortiesEnAttenteSg"),
   enAttenteSecondNiveau: () => callRoute<Sortie[]>("sortiesEnAttenteTr"),
-  demandePret: (mid: string, montant: number) => callRoute("demandePret", { body: { membreId: mid, montant } }),
+  demandePret: (mid: string, montant: number, motif?: string, dureeMois?: number) =>
+    callRoute("demandePret", { body: { membreId: mid, montant, motif, dureeMois } }),
   demandeRetrait: (mid: string, montant: number) => callRoute("demandeRetrait", { body: { membreId: mid, montant } }),
   demandeAide: (mid: string, typeAide: string) => callRoute("demandeAide", { body: { membreId: mid, typeAide } }),
   accepterPremierNiveau: (sid: string) => callRoute("accepterSg", { params: id(sid) }),

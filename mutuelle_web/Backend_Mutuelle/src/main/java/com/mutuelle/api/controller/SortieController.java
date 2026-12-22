@@ -70,7 +70,7 @@ public class SortieController {
     @PostMapping("/sorties/demande-pret")
     public ResponseEntity<?> demanderPret(@Valid @RequestBody DemandePretRequest request) {
         try {
-            Sortie sortie = sortieService.demanderPret(request.getMembreId(), request.getMontant());
+            Sortie sortie = sortieService.demanderPret(request.getMembreId(), request.getMontant(), request.getMotif(), request.getDureeMois());
             return ResponseEntity.ok(sortie);
         } catch (IllegalStateException | IllegalArgumentException e) {
             return ResponseEntity.badRequest().body(new EligibilityResponse(false, e.getMessage()));

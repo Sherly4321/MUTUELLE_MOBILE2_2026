@@ -84,6 +84,9 @@ export interface Sortie {
   /** pret, retrait ou type d'aide (valeur serveur). */
   raison: string;
   statut: StatutSortie;
+  /** Motif et durée souhaitée (demande d'emprunt). */
+  motif?: string | null;
+  dureeMois?: number | null;
 }
 
 export interface Pret {

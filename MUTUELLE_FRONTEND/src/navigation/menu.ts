@@ -20,6 +20,7 @@ export const MENU: Record<Espace, MenuEntry[]> = {
   ],
   membre: [
     { key: "Accueil", label: "Accueil", icon: "home" },
+    { key: "Demandes", label: "Mes demandes", icon: "send" },
     { key: "Historique", label: "Historique", icon: "clock" },
     { key: "Assistant", label: "Assistant", icon: "message-circle" },
     { key: "Profil", label: "Profil", icon: "user" },

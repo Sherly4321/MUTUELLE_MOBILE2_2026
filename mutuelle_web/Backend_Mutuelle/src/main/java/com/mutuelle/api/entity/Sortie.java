@@ -47,6 +47,14 @@ public class Sortie {
     @Column(name = "raison", nullable = false)
     private String raison;
 
+    /** Motif donné par le membre (emprunt). */
+    @Column(name = "motif", length = 500)
+    private String motif;
+
+    /** Durée de remboursement souhaitée, en mois (emprunt). */
+    @Column(name = "duree_mois")
+    private Integer dureeMois;
+
     @NotNull(message = "Le statut de la sortie est obligatoire")
     @Enumerated(EnumType.STRING)
     @Column(name = "statut", nullable = false, length = 50)

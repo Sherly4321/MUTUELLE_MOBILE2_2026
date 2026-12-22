@@ -9,6 +9,7 @@ import AdhesionScreen from "../screens/auth/AdhesionScreen";
 import DashboardScreen from "../screens/admin/DashboardScreen";
 import MemberHomeScreen from "../screens/member/MemberHomeScreen";
 import MemberHistoryScreen from "../screens/member/MemberHistoryScreen";
+import MemberDemandesScreen from "../screens/member/MemberDemandesScreen";
 import HubScreen from "../screens/shared/HubScreen";
 import AssistantScreen from "../screens/shared/AssistantScreen";
 import ProfileScreen from "../screens/shared/ProfileScreen";
@@ -28,6 +29,7 @@ const AccueilAdmin = shell(DashboardScreen, "Accueil");
 const AccueilMembre = shell(MemberHomeScreen, "Accueil");
 const Hub = shell(HubScreen, "Hub");
 const Historique = shell(MemberHistoryScreen, "Historique");
+const Demandes = shell(MemberDemandesScreen, "Demandes");
 const Assistant = shell(AssistantScreen, "Assistant");
 const Profil = shell(ProfileScreen, "Profil");
 const Feature = (props: NativeStackScreenProps<AppStackParamList, "Feature">) => (
@@ -36,7 +38,7 @@ const Feature = (props: NativeStackScreenProps<AppStackParamList, "Feature">) =>
 
 const linking = {
   prefixes: [],
-  config: { screens: { Login: "connexion", Adhesion: "adhesion", Accueil: "", Hub: "gestion", Historique: "historique", Assistant: "assistant", Profil: "profil", Feature: "fonction/:key" } },
+  config: { screens: { Login: "connexion", Adhesion: "adhesion", Accueil: "", Hub: "gestion", Historique: "historique", Demandes: "mes-demandes", Assistant: "assistant", Profil: "profil", Feature: "fonction/:key" } },
 };
 
 /** Non connecté → connexion ; connecté → espace du rôle (une pile, coque Workspace). */
@@ -53,7 +55,7 @@ export default function RootNavigator() {
       ) : (
         <AppStack.Navigator key={espace ?? "none"} screenOptions={{ headerShown: false, animation: "fade" }}>
           <AppStack.Screen name="Accueil" component={espace === "membre" ? AccueilMembre : AccueilAdmin} />
-          {espace !== "membre" ? <AppStack.Screen name="Hub" component={Hub} /> : <AppStack.Screen name="Historique" component={Historique} />}
+          {espace !== "membre" ? <AppStack.Screen name="Hub" component={Hub} /> : <><AppStack.Screen name="Historique" component={Historique} /><AppStack.Screen name="Demandes" component={Demandes} /></>}
           <AppStack.Screen name="Assistant" component={Assistant} />
           <AppStack.Screen name="Profil" component={Profil} />
           {espace !== "membre" ? <AppStack.Screen name="Feature" component={Feature} /> : null}

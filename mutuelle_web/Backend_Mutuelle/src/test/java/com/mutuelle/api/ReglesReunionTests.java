@@ -545,4 +545,43 @@ class ReglesReunionTests {
         assertEquals(0, la.renflouement().dette().compareTo(new BigDecimal("60000")));
         assertThrows(IllegalArgumentException.class, () -> suiviAnnuelService.suivi("inconnu", null));
     }
+
+    @Test
+    @DisplayName("Lot 9 : demande d'emprunt du membre, refus motivé, décision SG puis trésorier, notifications")
+    void demandeEmpruntParLeMembre() {
+        Membre m = membreAJour("100000");
+        exerciceService.ouvrirExercice(false);
+
+        // Au-delà du plafond (épargne × facteur) : refusée tout de suite, avec la raison.
+        IllegalStateException refus = assertThrows(IllegalStateException.class,
+                () -> sortieService.demanderPret(m.getId(), new BigDecimal("900000"), "Frais de scolarité", 2));
+        assertTrue(refus.getMessage().contains("capacité d'emprunt"), refus.getMessage());
+        // Durée hors limite : refusée.
+        assertThrows(IllegalArgumentException.class,
+                () -> sortieService.demanderPret(m.getId(), new BigDecimal("10000"), "Frais", 99));
+
+        Sortie s = sortieService.demanderPret(m.getId(), new BigDecimal("10000"), "Frais de scolarité", 2);
+        assertEquals("Frais de scolarité", s.getMotif());
+        assertEquals(2, s.getDureeMois());
+        assertFalse(notificationService.lister(null, "SG").isEmpty(), "le SG est prévenu");
+
+        sortieService.accepterSg(s.getId());
+        assertTrue(notificationService.lister(null, "TR").stream().anyMatch(n -> n.getTitre().contains("Décaissement")));
+        sortieService.accepterTr(s.getId());
+
+        Membre relu = membreRepository.findById(m.getId()).orElseThrow();
+        assertEquals(0, relu.getDette().compareTo(new BigDecimal("10000")), "la dette du membre est mise à jour");
+        Pret pret = pretRepository.findByMembreIdAndStatut(m.getId(), "non rembourse").get(0);
+        assertTrue(pret.getDateEcheance().isBefore(LocalDateTime.now().plusMonths(2).plusDays(1)), "échéance selon la durée choisie");
+        List<Notification> recues = notificationService.lister(m.getId(), null);
+        assertTrue(recues.stream().anyMatch(n -> n.getTitre().equals("Demande envoyée")));
+        assertTrue(recues.stream().anyMatch(n -> n.getTitre().contains("acceptée par le secrétaire")));
+        assertTrue(recues.stream().anyMatch(n -> n.getTitre().equals("Emprunt accordé")));
+
+        // Refus par le SG : le membre est notifié.
+        Membre autre = membreAJour("100000");
+        Sortie s2 = sortieService.demanderPret(autre.getId(), new BigDecimal("5000"));
+        sortieService.refuserSg(s2.getId());
+        assertTrue(notificationService.lister(autre.getId(), null).stream().anyMatch(n -> n.getTitre().equals("Demande refusée")));
+    }
 }

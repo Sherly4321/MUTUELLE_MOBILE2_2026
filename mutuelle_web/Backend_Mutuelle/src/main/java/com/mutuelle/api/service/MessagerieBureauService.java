@@ -65,7 +65,8 @@ public class MessagerieBureauService {
                 .id(UUID.randomUUID().toString())
                 .posteId(poste.getId())
                 .contenu(texte)
-                .dateEnvoi(horloge.now())
+                // À la milliseconde : la base arrondit les nanosecondes, ce qui fausserait « depuis ».
+                .dateEnvoi(horloge.now().truncatedTo(java.time.temporal.ChronoUnit.MILLIS))
                 .build());
         return enrichir(m, poste);
     }

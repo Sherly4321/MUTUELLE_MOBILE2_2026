@@ -5,6 +5,7 @@ export type AppStackParamList = {
   Accueil: undefined;
   Hub: undefined;
   Historique: undefined;
+  Demandes: undefined;
   Assistant: undefined;
   Profil: undefined;
   Feature: { key: FeatureKey };

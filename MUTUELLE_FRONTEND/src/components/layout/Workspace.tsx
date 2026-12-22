@@ -88,7 +88,7 @@ export const Workspace: React.FC<{ active: NavKey; activeFeature?: FeatureKey; c
             {!isPhone ? <><View style={styles.divider} /><Text style={styles.school} numberOfLines={1}>École Polytechnique de Yaoundé</Text></> : null}
           </View>
           <View style={styles.topRight}>
-            <Notifications open={notifOpen} setOpen={setNotifOpen} onOpenFeature={(k) => { setNotifOpen(false); goFeature(k); }} />
+            <Notifications open={notifOpen} setOpen={setNotifOpen} onOpenFeature={(k) => { setNotifOpen(false); goFeature(k); }} onOpenDemandes={() => go("Demandes")} />
             <Pressable style={[styles.profile, isPhone && styles.profilePhone]} onPress={() => go("Profil")} accessibilityRole="button" accessibilityLabel="Mon profil">
               <Avatar first={user.firstName} last={user.displayName.split(" ").slice(-1)[0]} size={34} />
               {!isPhone ? (
@@ -153,7 +153,7 @@ const ExerciseMini: React.FC = () => {
  * Cloche (réunion §3.12) : notifications enregistrées sur le serveur (adhésions, messages du bureau…)
  * et, pour les responsables, opérations en attente de décision. Relue toutes les 30 secondes.
  */
-const Notifications: React.FC<{ open: boolean; setOpen: (v: boolean) => void; onOpenFeature: (k: FeatureKey) => void }> = ({ open, setOpen, onOpenFeature }) => {
+const Notifications: React.FC<{ open: boolean; setOpen: (v: boolean) => void; onOpenFeature: (k: FeatureKey) => void; onOpenDemandes: () => void }> = ({ open, setOpen, onOpenFeature, onOpenDemandes }) => {
   const { espace, user } = useSession();
   const qc = useQueryClient();
   const admin = espace !== "membre";
@@ -175,12 +175,21 @@ const Notifications: React.FC<{ open: boolean; setOpen: (v: boolean) => void; on
   const list = (notifs.data ?? []).slice(0, 20);
   const { echecs } = useOffline();
   const unread = (notifs.data ?? []).filter((n) => !n.lu).length;
+  // Une nouvelle notification (décision, décaissement…) : on relit les écrans pour actualiser dette, épargne, statuts.
+  const dernier = React.useRef<number | null>(null);
+  React.useEffect(() => {
+    if (dernier.current !== null && unread > dernier.current) {
+      qc.invalidateQueries({ predicate: (q) => q.queryKey[0] !== "notifications" });
+    }
+    dernier.current = unread;
+  }, [unread, qc]);
   const hasDot = unread > 0 || items.length > 0 || echecs.length > 0;
   const refresh = () => qc.invalidateQueries({ queryKey: ["notifications"] });
   const openItem = async (n: NotificationItem) => {
     if (!n.lu) await notificationsApi.marquerLue(n.id).catch(() => {});
     refresh();
     if (n.lien && admin && FEATURES.some((f) => f.key === n.lien)) onOpenFeature(n.lien as FeatureKey);
+    else if (n.lien === "mes-demandes" && !admin) { setOpen(false); onOpenDemandes(); }
   };
   return (
     <View>
