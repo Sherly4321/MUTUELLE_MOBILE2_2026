@@ -36,6 +36,11 @@ import java.util.UUID;
 @Slf4j
 public class JournalOperationService {
 
+    /** Rattachement des écritures à la session du mois (lot 11). */
+    @org.springframework.beans.factory.annotation.Autowired
+    private SessionService sessionService;
+
+
     @Autowired
     private OperationRepository operationRepository;
 
@@ -119,7 +124,7 @@ public class JournalOperationService {
                 .montant(montant)
                 .membre(membre)
                 .exercice(exercice)
-                .sessionId(sessionId)
+                .sessionId(sessionId != null ? sessionId : sessionService.sessionDuMois(exercice).orElse(null))
                 .referenceType(referenceType)
                 .referenceId(referenceId)
                 .operationParenteId(parenteId)

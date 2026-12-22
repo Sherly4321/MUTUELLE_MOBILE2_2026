@@ -12,4 +12,5 @@ public interface PretRepository extends JpaRepository<Pret, String> {
     List<Pret> findAllByOrderByDatePretDesc();
     boolean existsByStatut(String statut);
     boolean existsByMembreIdAndStatut(String membreId, String statut);
+    long countByStatut(String statut);
 }

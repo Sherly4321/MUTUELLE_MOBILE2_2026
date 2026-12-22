@@ -86,13 +86,14 @@ export const ROUTES = {
   exerciceEnCours: r("GET", "/api/exercices/en-cours", "L6"),
   ouvrirExercice: r("POST", "/api/exercices/ouvrir", "L6"),
   ouvrirExerciceForce: r("POST", "/api/exercices/ouvrir-force", "L6"),
-  cloturerExercice: r("POST", "/api/exercices/cloturer", "L6"),
+  parametrerExercice: r("POST", "/api/exercices/en-cours/parametrer", "L6"),
+  // Pas de clôture manuelle : l'exercice se clôture de lui-même à sa date de fin (lot 11).
+  cloturerExercice: r("POST", "/api/exercices/cloturer", "L6", false),
 
-  // Sessions et agapè — absentes du backend
-  sessions: r("GET", "/api/sessions", "L5", false),
-  sessionActive: r("GET", "/api/sessions/active", "L5", false),
-  creerSession: r("POST", "/api/sessions", "L5", false),
-  cloturerSession: r("POST", "/api/sessions/{id}/cloturer", "L5", false),
+  // Sessions : réunions mensuelles de l'exercice (lot 11)
+  sessions: r("GET", "/api/sessions", "L5"),
+  creerSession: r("POST", "/api/sessions", "L5"),
+  modifierSession: r("PUT", "/api/sessions/{id}", "L5"),
 
   // Renflouement : calculé à la clôture de l'exercice (paiement : versementRenflouement)
   renflouements: r("GET", "/api/renflouements", "L11"),

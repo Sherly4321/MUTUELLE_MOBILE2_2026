@@ -64,6 +64,8 @@ class ReglesReunionTests {
     @Autowired private AssistantService assistantService;
     @Autowired private SuiviAnnuelService suiviAnnuelService;
     @Autowired private ApparenceService apparenceService;
+    @Autowired private SessionService sessionService;
+    @Autowired private SessionReunionRepository sessionReunionRepository;
     @Autowired private com.mutuelle.api.controller.AuthController authController;
 
     private int compteur = 0;
@@ -93,6 +95,7 @@ class ReglesReunionTests {
         posteRepository.deleteAll();
         demandeAdhesionRepository.deleteAll();
         operationRepository.deleteAll();
+        sessionReunionRepository.deleteAll();
         renflouementRepository.deleteAll();
         depenseRepository.deleteAll();
         repartitionRepository.deleteAll();
@@ -605,5 +608,63 @@ class ReglesReunionTests {
         assertEquals("orange-vif", apparenceService.lire().palette());
         apparenceService.modifier(sg.getId(), "personnalise", "#e73e01");
         assertEquals("#E73E01", apparenceService.lire().primaire());
+    }
+
+    @Test
+    @DisplayName("Lot 11 : sessions mensuelles, clôture automatique à la date de fin avec report des emprunts")
+    void sessionsEtClotureAutomatique() {
+        Membre m = membreAJour("100000");
+        LocalDateTime debut = LocalDateTime.of(2027, 1, 1, 0, 0);
+        LocalDateTime fin = LocalDateTime.of(2027, 12, 31, 23, 59, 59);
+        horloge.setDateSimulee(debut.plusDays(2));
+        assertThrows(IllegalArgumentException.class, () -> exerciceService.ouvrirExerciceParametre(debut, null, 15, 10, null));
+        Exercice ex = exerciceService.ouvrirExerciceParametre(debut, fin, 31, 16, "Salle B").getExercice();
+
+        List<SessionReunion> sessions = sessionService.lister(ex.getId());
+        assertEquals(12, sessions.size(), "une session par mois");
+        assertEquals(28, sessions.get(1).getDateSession().getDayOfMonth(), "février : ramené au dernier jour");
+        assertEquals("Salle B", sessions.get(0).getLieu());
+
+        // Une écriture du mois est rattachée à la session de janvier.
+        Sortie s = sortieService.demanderPret(m.getId(), new BigDecimal("10000"));
+        sortieService.accepterSg(s.getId());
+        sortieService.accepterTr(s.getId());
+        assertTrue(operationRepository.findAll().stream().anyMatch(o -> sessions.get(0).getId().equals(o.getSessionId())));
+
+        // La SG modifie une session ; une date hors exercice est refusée.
+        sessionService.modifier(sessions.get(2).getId(), null, "Domicile du président", null, "TENUE");
+        assertThrows(IllegalArgumentException.class,
+                () -> sessionService.modifier(sessions.get(2).getId(), LocalDateTime.of(2028, 3, 1, 10, 0), null, null, null));
+
+        // Avant la date de fin : rien ne se passe.
+        horloge.setDateSimulee(LocalDateTime.of(2027, 12, 30, 12, 0));
+        assertTrue(exerciceService.verifierClotureAutomatique().isEmpty());
+        // À la date de fin : clôture automatique, malgré l'emprunt non remboursé (reporté).
+        horloge.setDateSimulee(LocalDateTime.of(2028, 1, 1, 0, 5));
+        assertEquals("ferme", exerciceService.verifierClotureAutomatique().orElseThrow().getStatut());
+        assertEquals(1, pretRepository.findByMembreIdAndStatut(m.getId(), "non rembourse").size(), "emprunt reporté");
+        assertTrue(notificationService.lister(null, "SG").stream().anyMatch(n -> n.getTitre().contains("clôturé automatiquement")));
+        assertThrows(IllegalStateException.class,
+                () -> sessionService.modifier(sessions.get(3).getId(), null, "x", null, null), "historique figé");
+
+        // Le nouvel exercice s'ouvre malgré l'emprunt reporté.
+        Exercice suivant = exerciceService.ouvrirExerciceParametre(LocalDateTime.of(2028, 1, 1, 0, 0),
+                LocalDateTime.of(2028, 6, 30, 23, 59), 15, 10, null).getExercice();
+        assertEquals("en cours", suivant.getStatut());
+        assertEquals(6, sessionService.lister(suivant.getId()).size());
+    }
+
+    @Test
+    @DisplayName("Lot 11 : un exercice sans date de fin reçoit sa date de fin une seule fois, avec ses sessions")
+    void parametrerExerciceSansDateDeFin() {
+        membreAJour("0");
+        horloge.setDateSimulee(LocalDateTime.of(2027, 3, 10, 9, 0));
+        Exercice ex = exerciceService.ouvrirExercice(false, LocalDateTime.of(2027, 1, 1, 0, 0), null).getExercice();
+        assertThrows(IllegalArgumentException.class,
+                () -> exerciceService.parametrerExerciceEnCours(LocalDateTime.of(2027, 2, 1, 0, 0), 5, 10, null), "date passée refusée");
+        exerciceService.parametrerExerciceEnCours(LocalDateTime.of(2027, 12, 31, 23, 59), 5, 10, null);
+        assertEquals(12, sessionService.lister(ex.getId()).size());
+        assertThrows(IllegalStateException.class,
+                () -> exerciceService.parametrerExerciceEnCours(LocalDateTime.of(2027, 6, 30, 23, 59), 5, 10, null), "date de fin figée");
     }
 }

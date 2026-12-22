@@ -3,16 +3,16 @@ import { StyleSheet, Text, View } from "react-native";
 import { useNavigation } from "@react-navigation/native";
 import { NativeStackNavigationProp } from "@react-navigation/native-stack";
 import { useQuery } from "@tanstack/react-query";
-import { AsyncContent, Badge, Banner, BottomNote, Button, Icon, KeyValue, Panel, PanelHeading, PendingContractBadge, ScreenHeader, StatCard, toneForEtat } from "../../components/ui";
+import { AsyncContent, Badge, Banner, BottomNote, Button, Icon, KeyValue, Panel, PanelHeading, ScreenHeader, StatCard, toneForEtat } from "../../components/ui";
 import { SuiviAnnuelPanel } from "../shared/SuiviAnnuelPanel";
 import { Page } from "../../components/layout/Page";
 import { COLORS, TYPOGRAPHY } from "../../theme/tokens";
 import { useResponsive } from "../../theme/useResponsive";
-import { membresApi, operationsApi, exercicesApi } from "../../services/api";
+import { membresApi, operationsApi, exercicesApi, sessionsApi } from "../../services/api";
 import { useSession } from "../../session/SessionContext";
 import { OperationsTable } from "../shared/OperationsTable";
 import type { AppStackParamList } from "../../navigation/types";
-import { amount, date, etatLabel, fcfa } from "../../utils/format";
+import { amount, date, dateTime, etatLabel, fcfa } from "../../utils/format";
 
 /**
  * Espace membre (mon-espace du design) : GET /api/membres/{id}, /solde-total, /dettes, /prets,
@@ -28,6 +28,8 @@ export default function MemberHomeScreen() {
   const dettes = useQuery({ queryKey: ["dettes", id], queryFn: () => membresApi.dettes(id), enabled: !!id });
   const prets = useQuery({ queryKey: ["prets", "membre", id], queryFn: () => membresApi.prets(id), enabled: !!id });
   const exerciceEnCours = useQuery({ queryKey: ["exercice-en-cours"], queryFn: exercicesApi.enCours, retry: 0 });
+  const sessions = useQuery({ queryKey: ["sessions", "en-cours"], queryFn: () => sessionsApi.lister(), retry: 0, enabled: !!exerciceEnCours.data });
+  const prochaine = (sessions.data ?? []).find((x) => x.statut === "PREVUE" && new Date(x.dateSession).getTime() >= Date.now());
   const ops = useQuery({ queryKey: ["operations", "membre", id], queryFn: () => operationsApi.duMembre(id), enabled: !!id });
   const enCours = (prets.data ?? []).find((p) => p.statut !== "rembourse");
   const recent = (ops.data ?? []).slice().sort((a, b) => (b.dateOperation ?? "").localeCompare(a.dateOperation ?? "")).slice(0, 5);
@@ -77,8 +79,8 @@ export default function MemberHomeScreen() {
           <KeyValue label="Total" value={fcfa(dettes.data?.total)} strong />
           <Text style={[styles.muted, { marginTop: 10 }]}>Pour recevoir une aide : solidarité payée en entier et aucun renflouement dû.</Text>
           <View style={styles.session}>
-            <Text style={styles.muted}>Session en cours</Text>
-            <PendingContractBadge />
+            <Text style={styles.muted}>Prochaine réunion</Text>
+            <Text style={[styles.muted, { color: COLORS.foreground }]}>{prochaine ? `${dateTime(prochaine.dateSession)}${prochaine.lieu ? ` · ${prochaine.lieu}` : ""}` : "—"}</Text>
           </View>
         </Panel>
       </View>

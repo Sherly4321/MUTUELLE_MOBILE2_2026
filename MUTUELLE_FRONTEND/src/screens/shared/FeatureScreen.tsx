@@ -9,6 +9,7 @@ import VersementsScreen from "../admin/VersementsScreen";
 import PretsScreen from "../admin/PretsScreen";
 import RemboursementsScreen from "../admin/RemboursementsScreen";
 import AssistanceScreen from "../admin/AssistanceScreen";
+import SessionsScreen from "../admin/SessionsScreen";
 import ExercicesScreen from "../admin/ExercicesScreen";
 import ParametresScreen from "../admin/ParametresScreen";
 import BilansScreen from "../admin/BilansScreen";
@@ -35,6 +36,7 @@ export default function FeatureScreen({ route }: NativeStackScreenProps<AppStack
     case "remboursements": return <RemboursementsScreen breadcrumb={breadcrumb} />;
     case "assistance": return <AssistanceScreen breadcrumb={breadcrumb} />;
     case "exercices": return <ExercicesScreen breadcrumb={breadcrumb} />;
+    case "sessions": return <SessionsScreen breadcrumb={breadcrumb} />;
     case "parametres": return <ParametresScreen breadcrumb={breadcrumb} />;
     case "bilans": return <BilansScreen breadcrumb={breadcrumb} />;
     case "historique": return <HistoriqueScreen breadcrumb={breadcrumb} />;

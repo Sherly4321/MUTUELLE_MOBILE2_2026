@@ -118,6 +118,19 @@ export interface Remboursement {
   statut?: string;
 }
 
+export type StatutSession = "PREVUE" | "TENUE" | "ANNULEE";
+
+/** Session : réunion mensuelle d'un exercice (lot 11). */
+export interface SessionReunion {
+  id: string;
+  exerciceId: string;
+  numero: number;
+  dateSession: string;
+  lieu?: string | null;
+  statut: StatutSession;
+  notes?: string | null;
+}
+
 export interface Exercice {
   id: string;
   dateOuverture: string;

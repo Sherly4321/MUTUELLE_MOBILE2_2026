@@ -5,12 +5,12 @@ import { NativeStackNavigationProp } from "@react-navigation/native-stack";
 import { useQuery } from "@tanstack/react-query";
 import {
   AmountText, AsyncContent, Badge, Banner, BottomNote, Button, DataTable, Donut, DonutLegend, Icon, MemberCell,
-  Panel, PanelHeading, PendingContractBadge, ProgressBar, ScreenHeader, StatCard,
+  Panel, PanelHeading, ProgressBar, ScreenHeader, StatCard,
 } from "../../components/ui";
 import { Page } from "../../components/layout/Page";
 import { COLORS, FONTS, RADIUS, TONES, TYPOGRAPHY } from "../../theme/tokens";
 import { useResponsive } from "../../theme/useResponsive";
-import { bilansApi, exercicesApi, operationsApi } from "../../services/api";
+import { bilansApi, exercicesApi, operationsApi, sessionsApi } from "../../services/api";
 import { useMembres } from "../common";
 import { useSession } from "../../session/SessionContext";
 import type { AppStackParamList } from "../../navigation/types";
@@ -33,6 +33,8 @@ export default function DashboardScreen() {
   const membres = useMembres();
   const ops = useQuery({ queryKey: ["operations", "journal"], queryFn: () => operationsApi.journal() });
   const exercice = useQuery({ queryKey: ["exercice-en-cours"], queryFn: exercicesApi.enCours, retry: 0 });
+  const sessions = useQuery({ queryKey: ["sessions", "en-cours"], queryFn: () => sessionsApi.lister(), retry: 0, enabled: !!exercice.data });
+  const prochaine = (sessions.data ?? []).find((x) => x.statut === "PREVUE" && new Date(x.dateSession).getTime() >= Date.now());
   const open = (key: FeatureKey) => navigation.navigate("Feature", { key });
 
   const b = bilan.data;
@@ -166,10 +168,9 @@ export default function DashboardScreen() {
           <View style={styles.session}>
             <View style={styles.sessionLabel}>
               <Icon name="calendar" size={15} color={COLORS.primary} /><Text style={styles.sessionLabelText}>SESSION EN COURS</Text>
-              <View style={{ marginLeft: "auto" }}><PendingContractBadge /></View>
             </View>
-            <Text style={styles.sessionTitle}>{exercice.data ? `Exercice du ${date(exercice.data.dateOuverture)}` : "Aucun exercice ouvert"}</Text>
-            <Text style={styles.sub}>Sessions et agapè bientôt disponibles.</Text>
+            <Text style={styles.sessionTitle}>{prochaine ? `Réunion n° ${prochaine.numero} · ${dateTime(prochaine.dateSession)}` : exercice.data ? `Exercice du ${date(exercice.data.dateOuverture)}` : "Aucun exercice ouvert"}</Text>
+            <Text style={styles.sub}>{prochaine ? (prochaine.lieu ?? "Lieu à préciser") : exercice.data?.dateFinPrevue ? `Clôture automatique le ${date(exercice.data.dateFinPrevue)}` : "Aucune réunion prévue."}</Text>
             <Pressable style={styles.sessionFoot} onPress={() => open("sessions")} accessibilityRole="link">
               <Text style={styles.footText}>Voir les sessions</Text><Icon name="arrow-up-right" size={17} color={COLORS.primary} />
             </Pressable>

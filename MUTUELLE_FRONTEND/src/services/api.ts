@@ -4,6 +4,7 @@
  */
 import { callRoute } from "../api/client";
 import type {
+  SessionReunion,
   BilanResponse, Depense, DettesResponse, EligibilityResponse, Exercice, InteretsEtat, LoginResponse, Membre, NatureDepense, OperationResponse,
   ParametresAide, ParametresGeneraux, Pret, Poste, RaisonVersement, RecouvrementResultat, Remboursement, Renflouement, RenflouementCalcul,
   RepartitionInteret, Sortie, SoldeTotalResponse, Versement, DemandeAdhesion, DemandeAdhesionForm, StatutAdhesion, NotificationItem, MessageBureau, AssistantEtat, AssistantReponse, SuiviAnnuel,
@@ -86,10 +87,19 @@ export const remboursementsApi = {
 export const exercicesApi = {
   lister: () => callRoute<Exercice[]>("exercices"),
   enCours: () => callRoute<Exercice>("exerciceEnCours"),
-  /** Dates au format AAAA-MM-JJ (fin prévue : pas de clôture avant). */
-  ouvrir: (dates?: { dateDebut?: string; dateFin?: string }) => callRoute("ouvrirExercice", { body: dates ?? {} }),
-  ouvrirForce: (dates?: { dateDebut?: string; dateFin?: string }) => callRoute("ouvrirExerciceForce", { body: dates ?? {} }),
-  cloturer: () => callRoute("cloturerExercice"),
+  /** Dates au format AAAA-MM-JJ ; jour et heure des réunions mensuelles, lieu habituel. Clôture automatique à la date de fin. */
+  ouvrir: (p: OuvertureExercice) => callRoute("ouvrirExercice", { body: p }),
+  /** Exercice ouvert sans date de fin : fixer une fois la date de fin et les réunions. */
+  parametrer: (p: Omit<OuvertureExercice, "dateDebut">) => callRoute("parametrerExercice", { body: p }),
+};
+
+export interface OuvertureExercice { dateDebut: string; dateFin: string; jourSession?: number; heureSession?: number; lieu?: string }
+
+export const sessionsApi = {
+  lister: (exerciceId?: string) => callRoute<SessionReunion[]>("sessions", { query: { exerciceId } }),
+  ajouter: (body: { date: string; lieu?: string; notes?: string }) => callRoute<SessionReunion>("creerSession", { body }),
+  modifier: (sid: string, body: { date?: string; lieu?: string; notes?: string; statut?: string }) =>
+    callRoute<SessionReunion>("modifierSession", { params: id(sid), body }),
 };
 
 export const parametresApi = {
@@ -111,7 +121,7 @@ export const bilansApi = {
 };
 
 export const operationsApi = {
-  journal: (filtres: { type?: string; sens?: string; exerciceId?: string } = {}) =>
+  journal: (filtres: { type?: string; sens?: string; exerciceId?: string; sessionId?: string } = {}) =>
     callRoute<OperationResponse[]>("operations", { query: filtres }),
   duMembre: (mid: string) => callRoute<OperationResponse[]>("operationsMembre", { params: membreId(mid) }),
   lire: (oid: string) => callRoute<OperationResponse>("operation", { params: id(oid) }),

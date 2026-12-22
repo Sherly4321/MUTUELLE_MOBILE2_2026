@@ -33,8 +33,11 @@ public class ExerciceController {
         return ResponseEntity.ok(exerciceService.listerExercices());
     }
 
-    /** Dates facultatives (ISO, ex. 2027-01-01) : début et fin prévue de l'exercice. */
-    public record OuvertureRequest(String dateDebut, String dateFin) {}
+    /**
+     * Ouverture par la secrétaire générale : dates obligatoires (ISO, ex. 2027-01-01),
+     * jour et heure des réunions mensuelles, lieu habituel.
+     */
+    public record OuvertureRequest(String dateDebut, String dateFin, Integer jourSession, Integer heureSession, String lieu) {}
 
     @PostMapping("/ouvrir")
     public ResponseEntity<?> ouvrirExercice(@RequestBody(required = false) OuvertureRequest request) {
@@ -50,7 +53,10 @@ public class ExerciceController {
         try {
             LocalDateTime debut = request != null ? parseDate(request.dateDebut(), false) : null;
             LocalDateTime fin = request != null ? parseDate(request.dateFin(), true) : null;
-            ExerciceCreationResponse response = exerciceService.ouvrirExercice(force, debut, fin);
+            ExerciceCreationResponse response = exerciceService.ouvrirExerciceParametre(debut, fin,
+                    request != null ? request.jourSession() : null,
+                    request != null ? request.heureSession() : null,
+                    request != null ? request.lieu() : null);
             return ResponseEntity.ok(response);
         } catch (IllegalStateException | IllegalArgumentException e) {
             return Reponses.erreur(e);
@@ -70,14 +76,26 @@ public class ExerciceController {
         }
     }
 
-    @PostMapping("/cloturer")
-    public ResponseEntity<?> cloturerExercice() {
+    /** Date de fin et réunions d'un exercice ouvert sans date de fin (une seule fois). */
+    @PostMapping("/en-cours/parametrer")
+    public ResponseEntity<?> parametrer(@RequestBody OuvertureRequest request) {
         try {
-            Exercice active = exerciceService.cloturerExercice();
-            return ResponseEntity.ok(active);
-        } catch (IllegalStateException e) {
+            return ResponseEntity.ok(exerciceService.parametrerExerciceEnCours(
+                    request != null ? parseDate(request.dateFin(), true) : null,
+                    request != null ? request.jourSession() : null,
+                    request != null ? request.heureSession() : null,
+                    request != null ? request.lieu() : null));
+        } catch (IllegalStateException | IllegalArgumentException e) {
             return Reponses.erreur(e);
         }
+    }
+
+    /** La clôture manuelle n'existe plus : l'exercice se clôture de lui-même à sa date de fin. */
+    @PostMapping("/cloturer")
+    public ResponseEntity<?> cloturerExercice() {
+        return ResponseEntity.status(org.springframework.http.HttpStatus.FORBIDDEN).body(java.util.Map.of(
+                "success", false,
+                "message", "L'exercice se clôture automatiquement à sa date de fin ; personne ne peut le clôturer avant."));
     }
 
     @DeleteMapping("/{id}")

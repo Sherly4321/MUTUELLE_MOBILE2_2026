@@ -42,6 +42,12 @@ public class ExerciceService {
     private SimulationClock horloge;
 
     @Autowired
+    private SessionService sessionService;
+
+    @Autowired
+    private NotificationService notificationService;
+
+    @Autowired
     @org.springframework.context.annotation.Lazy
     private RenflouementService renflouementService;
 
@@ -139,6 +145,97 @@ public class ExerciceService {
 
         log.info("[EXERCICE] Exercice clôturé (ID: {})", saved.getId());
 
+        return saved;
+    }
+
+    /**
+     * Ouverture par la secrétaire générale (lot 11) : dates de début et de fin obligatoires,
+     * sessions mensuelles générées. Les emprunts encore en cours, reportés de l'exercice
+     * précédent, n'empêchent pas l'ouverture.
+     *
+     * @param jourSession jour du mois des réunions (1 à 31)
+     * @param heureSession heure des réunions (0 à 23)
+     * @param lieu        lieu habituel des réunions, facultatif
+     */
+    @Transactional
+    public ExerciceCreationResponse ouvrirExerciceParametre(LocalDateTime dateDebut, LocalDateTime dateFin,
+                                                            Integer jourSession, Integer heureSession, String lieu) {
+        if (dateDebut == null || dateFin == null) {
+            throw new IllegalArgumentException("Indiquez la date de début et la date de fin de l'exercice.");
+        }
+        if (jourSession != null && (jourSession < 1 || jourSession > 31)) {
+            throw new IllegalArgumentException("Le jour des réunions doit être compris entre 1 et 31.");
+        }
+        long reportes = pretRepository.countByStatut("non rembourse");
+        ExerciceCreationResponse r = ouvrirExercice(true, dateDebut, dateFin);
+        sessionService.generer(r.getExercice(), jourSession != null ? jourSession : dateDebut.getDayOfMonth(),
+                heureSession != null ? heureSession : 10, lieu);
+        if (reportes > 0) {
+            log.info("[EXERCICE] {} emprunt(s) en cours reporté(s) sur le nouvel exercice.", reportes);
+        }
+        return r;
+    }
+
+    /**
+     * Clôture automatique (lot 11) : à la date de fin prévue, l'exercice en cours se clôture
+     * de lui-même, même s'il reste des emprunts ; ceux-ci restent dus et sont reportés sur
+     * l'exercice suivant. La secrétaire générale est prévenue.
+     *
+     * @return l'exercice clôturé, ou vide si aucun n'est arrivé à sa date de fin
+     */
+    @Transactional
+    public Optional<Exercice> verifierClotureAutomatique() {
+        Optional<Exercice> enCours = exerciceRepository.findByStatut("en cours");
+        if (enCours.isEmpty()) return Optional.empty();
+        Exercice active = enCours.get();
+        LocalDateTime maintenant = horloge.now();
+        if (active.getDateFinPrevue() == null || maintenant.isBefore(active.getDateFinPrevue())) {
+            return Optional.empty();
+        }
+        renflouementService.calculer(active);
+        active.setStatut("ferme");
+        active.setDateFermeture(maintenant);
+        Exercice saved = exerciceRepository.save(active);
+
+        long reportes = pretRepository.countByStatut("non rembourse");
+        String fin = active.getDateFinPrevue().toLocalDate().format(java.time.format.DateTimeFormatter.ofPattern("dd/MM/yyyy"));
+        try {
+            notificationService.notifierPoste("SG", "Exercice clôturé automatiquement",
+                    "L'exercice arrivé à sa date de fin (" + fin + ") est clôturé et le renflouement calculé."
+                            + (reportes > 0 ? " " + reportes + " emprunt(s) non remboursé(s) sont reportés sur le prochain exercice." : "")
+                            + " Vous pouvez ouvrir le nouvel exercice.",
+                    "exercices");
+        } catch (RuntimeException e) {
+            log.warn("[EXERCICE] Notification de clôture non enregistrée : {}", e.getMessage());
+        }
+        log.info("[EXERCICE] Exercice {} clôturé automatiquement ({} emprunt(s) reporté(s)).", saved.getId(), reportes);
+        return Optional.of(saved);
+    }
+
+    /**
+     * Exercice ouvert avant le lot 11, sans date de fin : la secrétaire générale fixe une fois
+     * la date de fin (dans le futur) et les réunions mensuelles. Une date de fin déjà fixée
+     * ne peut pas être modifiée : la clôture anticipée reste impossible.
+     */
+    @Transactional
+    public Exercice parametrerExerciceEnCours(LocalDateTime dateFin, Integer jourSession, Integer heureSession, String lieu) {
+        Exercice active = exerciceRepository.findByStatut("en cours")
+                .orElseThrow(() -> new IllegalStateException("Aucun exercice n'est en cours."));
+        if (active.getDateFinPrevue() != null) {
+            throw new IllegalStateException("La date de fin de cet exercice est déjà fixée : elle ne peut plus être modifiée.");
+        }
+        if (dateFin == null || !dateFin.isAfter(horloge.now()) || !dateFin.isAfter(active.getDateOuverture())) {
+            throw new IllegalArgumentException("La date de fin doit être postérieure à aujourd'hui et au début de l'exercice.");
+        }
+        if (jourSession != null && (jourSession < 1 || jourSession > 31)) {
+            throw new IllegalArgumentException("Le jour des réunions doit être compris entre 1 et 31.");
+        }
+        active.setDateFinPrevue(dateFin);
+        Exercice saved = exerciceRepository.save(active);
+        if (sessionService.lister(saved.getId()).isEmpty()) {
+            sessionService.generer(saved, jourSession != null ? jourSession : saved.getDateOuverture().getDayOfMonth(),
+                    heureSession != null ? heureSession : 10, lieu);
+        }
         return saved;
     }
 

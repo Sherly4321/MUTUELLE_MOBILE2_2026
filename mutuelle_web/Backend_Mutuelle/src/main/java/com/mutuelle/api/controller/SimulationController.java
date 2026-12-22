@@ -17,6 +17,10 @@ import java.util.Map;
 @CrossOrigin(origins = "*")
 public class SimulationController {
 
+    @org.springframework.beans.factory.annotation.Autowired
+    private com.mutuelle.api.service.ExerciceService exerciceService;
+
+
     @Autowired
     private SimulationClock simulationClock;
 
@@ -40,6 +44,7 @@ public class SimulationController {
         try {
             LocalDateTime parsed = LocalDateTime.parse(request.getDate().trim());
             simulationClock.setDateSimulee(parsed);
+            exerciceService.verifierClotureAutomatique();
             Map<String, Object> body = new LinkedHashMap<>();
             body.put("success", true);
             body.put("message", "Horloge simulée activée.");
