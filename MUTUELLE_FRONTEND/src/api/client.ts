@@ -188,6 +188,9 @@ onNetworkChange(() => {
 onReconnect(() => onFreshData());
 
 /** URL absolue d'une route servie (ex. export d'un bilan ouvert dans le navigateur). */
-export function absoluteUrl(key: RouteKey, params: Record<string, string | number> = {}): string {
-  return `${API_BASE_URL}${buildPath(key, params)}`;
+export function absoluteUrl(key: RouteKey, params: Record<string, string | number> = {},
+  query: Record<string, string | undefined> = {}): string {
+  const q = Object.entries(query).filter(([, v]) => v !== undefined && v !== "")
+    .map(([k, v]) => `${encodeURIComponent(k)}=${encodeURIComponent(v as string)}`).join("&");
+  return `${API_BASE_URL}${buildPath(key, params)}${q ? `?${q}` : ""}`;
 }

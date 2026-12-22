@@ -115,6 +115,8 @@ export const ROUTES = {
   bilanExercice: r("GET", "/api/bilan/exercice/{id}", "L12"),
   bilanSession: r("GET", "/api/bilan/session/{id}", "L12"),
   exportBilan: r("GET", "/api/bilan/{portee}/{id}/export", "L12"),
+  // Documents PDF / Word (lot 12) : téléchargés, ouverts hors de l'application.
+  document: r("GET", "/api/documents/{type}", "L12"),
 
   // Journal des opérations
   operations: r("GET", "/api/operations", "L16"),

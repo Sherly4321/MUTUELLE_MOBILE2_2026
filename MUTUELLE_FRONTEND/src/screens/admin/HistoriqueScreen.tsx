@@ -1,7 +1,7 @@
 import React, { useState } from "react";
 import { StyleSheet, View } from "react-native";
 import { useQuery } from "@tanstack/react-query";
-import { AsyncContent, Panel, PanelHeading, ScreenHeader, Segmented, Select } from "../../components/ui";
+import { AsyncContent, ExportButtons, Panel, PanelHeading, ScreenHeader, Segmented, Select } from "../../components/ui";
 import { Page } from "../../components/layout/Page";
 import { exercicesApi, operationsApi, sessionsApi } from "../../services/api";
 import { OperationsTable } from "../shared/OperationsTable";
@@ -43,6 +43,9 @@ export default function HistoriqueScreen({ breadcrumb }: { breadcrumb: string[] 
               <Select label="Session" value={sessionId} onChange={setSessionId} placeholder={exerciceId ? "Toutes les sessions" : "Choisissez d'abord un exercice"}
                 options={[{ value: "", label: "Toutes les sessions" }, ...(sessions.data ?? []).map((s) => ({ value: s.id, label: `N° ${s.numero} · ${dateTime(s.dateSession)}` }))]} />
             </View>
+          </View>
+          <View style={{ paddingHorizontal: 14, paddingBottom: 10 }}>
+            <ExportButtons type="historique" label="Télécharger ce journal :" params={filtres} />
           </View>
           <AsyncContent isLoading={q.isLoading} error={q.error} onRetry={() => q.refetch()} isEmpty={rows.length === 0}
             emptyTitle="Aucune opération" emptyMessage="Aucune écriture ne correspond à ces filtres.">

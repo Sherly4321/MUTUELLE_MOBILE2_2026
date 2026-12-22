@@ -1,7 +1,7 @@
 import React, { useState } from "react";
 import { StyleSheet, Text, View } from "react-native";
 import { useQuery } from "@tanstack/react-query";
-import { AsyncContent, DataTable, KeyValue, Panel, PanelHeading, SearchField, Segmented } from "../../components/ui";
+import { AsyncContent, DataTable, ExportButtons, KeyValue, Panel, PanelHeading, SearchField, Segmented } from "../../components/ui";
 import { COLORS, TYPOGRAPHY } from "../../theme/tokens";
 import { suiviAnnuelApi } from "../../services/api";
 import type { SuiviLigne, SuiviPoste } from "../../types";
@@ -56,7 +56,8 @@ export const SuiviAnnuelPanel: React.FC<{ exerciceId?: string; membreId?: string
   });
   return (
     <Panel style={style}>
-      <PanelHeading title="Suivi annuel solidarité et renflouement" subtitle={sous} />
+      <PanelHeading title="Suivi annuel solidarité et renflouement" subtitle={sous}
+        right={exerciceId ? <ExportButtons type="suivi-annuel" params={{ exerciceId }} /> : undefined} />
       <View style={styles.filters}>
         <Segmented value={poste} onChange={(v) => setPoste(v as Cle)} options={[{ value: "solidarite", label: "Solidarité" }, { value: "renflouement", label: "Renflouement" }]} />
         <SearchField value={recherche} onChange={setRecherche} placeholder="Rechercher un membre…" />

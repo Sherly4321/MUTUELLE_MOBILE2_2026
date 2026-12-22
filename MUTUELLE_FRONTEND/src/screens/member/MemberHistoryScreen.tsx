@@ -1,7 +1,7 @@
 import React, { useState } from "react";
 import { View } from "react-native";
 import { useQuery } from "@tanstack/react-query";
-import { AsyncContent, Panel, PanelHeading, ScreenHeader, Select } from "../../components/ui";
+import { AsyncContent, ExportButtons, Panel, PanelHeading, ScreenHeader, Select } from "../../components/ui";
 import { Page } from "../../components/layout/Page";
 import { exercicesApi, operationsApi } from "../../services/api";
 import { useSession } from "../../session/SessionContext";
@@ -22,7 +22,8 @@ export default function MemberHistoryScreen() {
     <Page>
       <ScreenHeader breadcrumb={["Espace membre", "Historique"]} eyebrow="MES OPÉRATIONS" title="Mon historique" subtitle="Toutes vos opérations validées par la mutuelle, exercice par exercice." />
       <Panel>
-        <PanelHeading title="Opérations" subtitle={`${rows.length} écriture(s)`} />
+        <PanelHeading title="Opérations" subtitle={`${rows.length} écriture(s)`}
+          right={<ExportButtons type="releve" label="Mon relevé :" params={{ membreId: id }} />} />
         {listeEx.length > 0 ? (
           <View style={{ paddingHorizontal: 14, paddingBottom: 10 }}>
             <Select label="Exercice" value={exerciceId} onChange={setExerciceId} placeholder="Tous les exercices"

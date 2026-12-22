@@ -1,11 +1,10 @@
 import React, { useState } from "react";
-import { Linking, StyleSheet, Text, View } from "react-native";
+import { StyleSheet, Text, View } from "react-native";
 import { useQuery } from "@tanstack/react-query";
-import { AsyncContent, Badge, Banner, Button, DataTable, KeyValue, Option, Panel, PanelHeading, ScreenHeader, Select } from "../../components/ui";
+import { AsyncContent, Badge, Banner, Button, DataTable, ExportButtons, KeyValue, Option, Panel, PanelHeading, ScreenHeader, Select } from "../../components/ui";
 import { Page } from "../../components/layout/Page";
 import { COLORS, TYPOGRAPHY } from "../../theme/tokens";
 import { useResponsive } from "../../theme/useResponsive";
-import { absoluteUrl } from "../../api/client";
 import { bilansApi, exercicesApi } from "../../services/api";
 import { SuiviAnnuelPanel } from "../shared/SuiviAnnuelPanel";
 import { useServerError } from "../../components/ui";
@@ -29,16 +28,11 @@ export default function BilansScreen({ breadcrumb }: { breadcrumb: string[] }) {
   const options: Option[] = [{ value: "global", label: "Bilan global" },
     ...(exercices.data ?? []).map((e) => ({ value: e.id, label: `Exercice du ${date(e.dateOuverture)}`, sub: e.statut }))];
   const b = bilan.data;
-  const exporter = async () => {
-    try {
-      await Linking.openURL(portee === "global" ? absoluteUrl("exportBilan", { portee: "global", id: "global" }) : absoluteUrl("exportBilan", { portee: "exercice", id: portee }));
-    } catch (e) { showError(e, "Export impossible"); }
-  };
   return (
     <Page>
       <ScreenHeader variant="stack" breadcrumb={breadcrumb} eyebrow="RAPPORTS FINANCIERS" title="Bilans"
         subtitle="Consultez les bilans de votre mutuelle en toute transparence."
-        actions={<Button title="Exporter le bilan" icon="download" variant="secondary" onPress={exporter} disabled={!b} />} />
+        actions={<ExportButtons type="bilan" label="Télécharger :" params={portee === "global" ? { portee: "global", id: "global" } : { portee: "exercice", id: portee }} />} />
       <View style={{ maxWidth: 420, marginBottom: 16 }}><Select label="Portée" value={portee} onChange={setPortee} options={options} /></View>
       <AsyncContent isLoading={bilan.isLoading} error={bilan.error} onRetry={() => bilan.refetch()} isEmpty={!b} loadingLabel="Calcul du bilan…">
         {b ? (

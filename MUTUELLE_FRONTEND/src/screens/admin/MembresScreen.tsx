@@ -2,7 +2,7 @@ import React, { useMemo, useState } from "react";
 import { StyleSheet, Text, View } from "react-native";
 import { useQuery } from "@tanstack/react-query";
 import {
-  AsyncContent, Badge, Button, DataTable, InfoBox, KeyValue, MemberCell, Modal, Panel, ScreenHeader, SearchField,
+  AsyncContent, Badge, Button, DataTable, ExportButtons, InfoBox, KeyValue, MemberCell, Modal, Panel, ScreenHeader, SearchField,
   Segmented, TextField, toneForEtat,
 } from "../../components/ui";
 import { Page } from "../../components/layout/Page";
@@ -37,7 +37,10 @@ export default function MembresScreen({ breadcrumb }: { breadcrumb: string[] }) 
     <Page>
       <ScreenHeader variant="stack" breadcrumb={breadcrumb} eyebrow="NOTRE COMMUNAUTÉ" title="Membres"
         subtitle="Retrouvez et consultez les membres de votre mutuelle."
-        actions={!isReadOnly ? <Button title="Ajouter un membre" icon="plus" onPress={() => setForm({ mode: "create" })} /> : undefined} />
+        actions={<>
+          <ExportButtons type="membres" />
+          {!isReadOnly ? <Button title="Ajouter un membre" icon="plus" onPress={() => setForm({ mode: "create" })} /> : null}
+        </>} />
       <Panel>
         <View style={styles.filters}>
           <SearchField value={query} onChange={setQuery} placeholder="Rechercher un membre…" />
