@@ -318,7 +318,7 @@ export interface MessageBureau {
 export interface AssistantEtat { disponible: boolean; mode: string; suggestions: string[] }
 export interface AssistantReponse { intention: string; reponse: string; suggestions: string[] }
 
-/** Suivi annuel (réunion §3.3) : État X-1, Dette X-1, Versé X, Dette X. */
+/** Suivi annuel (réunion §3.3) : versé et dette de l'exercice passé, versé et dette de l'exercice actuel. */
 export interface SuiviPoste { etatPrecedent: number; dettePrecedente: number; verse: number; dette: number; formuleReunion: number }
 export interface SuiviLigne { membreId: string; nom: string; prenom?: string | null; etat?: string | null; solidarite: SuiviPoste; renflouement: SuiviPoste }
 export interface SuiviAnnuel {
