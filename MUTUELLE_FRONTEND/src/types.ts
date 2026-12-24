@@ -272,14 +272,19 @@ export interface BilanResponse {
   totalEntrees: number;
   totalSorties: number;
   resultat: number;
-  caisses: { inscription: number; solidarite: number; epargne: number; total: number };
-  tresor: { totalEpargnes: number; totalInterets: number };
-  dettes: { detteInscription: number; detteSolidarite: number; detteEmprunt: number; total: number };
-  effectifs: { total: number; actifs: number; inactifs: number };
-  pretsEnCours: { nombre: number; montantTotal: number; resteDu: number };
+  /** Caisses, trésor, effectifs et prêts : portée globale seulement. */
+  caisses?: { inscription: number; solidarite: number; epargne: number; total: number } | null;
+  tresor?: { totalEpargnes: number; totalInterets: number } | null;
+  dettes?: { detteInscription: number; detteSolidarite: number; detteRenflouement?: number; detteEmprunt: number; total: number } | null;
+  effectifs?: { total: number; actifs: number; inactifs: number } | null;
+  pretsEnCours?: { nombre: number; montantTotal: number; resteDu: number } | null;
   session?: { agapePreleve: number; aidesVersees: number; interetsAccumules: number; interetsRedistribues: number } | null;
   calculeLe?: string;
 }
+/** Bilan global : le serveur renvoie toujours ces blocs, absents du bilan d'un exercice. */
+export type BilanGlobal = BilanResponse & {
+  [K in "caisses" | "tresor" | "dettes" | "effectifs" | "pretsEnCours"]-?: NonNullable<BilanResponse[K]>;
+};
 
 /** Demande d'adhésion en ligne (réunion §3.11). */
 export type StatutAdhesion = "EN_ATTENTE" | "VALIDEE" | "REJETEE";

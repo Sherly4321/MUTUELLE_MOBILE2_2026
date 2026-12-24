@@ -84,6 +84,7 @@ public class BilanExportService {
             html.append(table("Dettes des membres", List.of(
                     ligne("Dette d'inscription", bilan.getDettes().getDetteInscription()),
                     ligne("Dette de solidarité", bilan.getDettes().getDetteSolidarite()),
+                    ligne("Dette de renflouement", bilan.getDettes().getDetteRenflouement()),
                     ligne("Reste dû d'emprunt", bilan.getDettes().getDetteEmprunt()),
                     ligne("Total des dettes", bilan.getDettes().getTotal()))));
         }

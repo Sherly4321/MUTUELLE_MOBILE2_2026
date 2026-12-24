@@ -23,7 +23,7 @@ export default function MemberHistoryScreen() {
       <ScreenHeader breadcrumb={["Espace membre", "Historique"]} eyebrow="MES OPÉRATIONS" title="Mon historique" subtitle="Toutes vos opérations validées par la mutuelle, exercice par exercice." />
       <Panel>
         <PanelHeading title="Opérations" subtitle={`${rows.length} écriture(s)`}
-          right={<ExportButtons type="releve" label="Mon relevé :" params={{ membreId: id }} />} />
+          right={<ExportButtons type="releve" label="Télécharger mon relevé" params={{ membreId: id }} />} />
         {listeEx.length > 0 ? (
           <View style={{ paddingHorizontal: 14, paddingBottom: 10 }}>
             <Select label="Exercice" value={exerciceId} onChange={setExerciceId} placeholder="Tous les exercices"

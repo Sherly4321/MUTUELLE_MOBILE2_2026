@@ -45,7 +45,7 @@ export default function HistoriqueScreen({ breadcrumb }: { breadcrumb: string[] 
             </View>
           </View>
           <View style={{ paddingHorizontal: 14, paddingBottom: 10 }}>
-            <ExportButtons type="historique" label="Télécharger ce journal :" params={filtres} />
+            <ExportButtons type="historique" label="Télécharger ce journal" params={filtres} />
           </View>
           <AsyncContent isLoading={q.isLoading} error={q.error} onRetry={() => q.refetch()} isEmpty={rows.length === 0}
             emptyTitle="Aucune opération" emptyMessage="Aucune écriture ne correspond à ces filtres.">

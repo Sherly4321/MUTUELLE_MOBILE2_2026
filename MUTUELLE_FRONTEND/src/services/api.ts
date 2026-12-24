@@ -5,7 +5,7 @@
 import { callRoute } from "../api/client";
 import type {
   SessionReunion,
-  BilanResponse, Depense, DettesResponse, EligibilityResponse, Exercice, InteretsEtat, LoginResponse, Membre, NatureDepense, OperationResponse,
+  BilanGlobal, BilanResponse, Depense, DettesResponse, EligibilityResponse, Exercice, InteretsEtat, LoginResponse, Membre, NatureDepense, OperationResponse,
   ParametresAide, ParametresGeneraux, Pret, Poste, RaisonVersement, RecouvrementResultat, Remboursement, Renflouement, RenflouementCalcul,
   RepartitionInteret, Sortie, SoldeTotalResponse, Versement, DemandeAdhesion, DemandeAdhesionForm, StatutAdhesion, NotificationItem, MessageBureau, AssistantEtat, AssistantReponse, SuiviAnnuel,
 } from "../types";
@@ -116,7 +116,7 @@ export const aidesApi = {
 };
 
 export const bilansApi = {
-  global: () => callRoute<BilanResponse>("bilanGlobal"),
+  global: () => callRoute<BilanGlobal>("bilanGlobal"),
   exercice: (eid: string) => callRoute<BilanResponse>("bilanExercice", { params: id(eid) }),
 };
 

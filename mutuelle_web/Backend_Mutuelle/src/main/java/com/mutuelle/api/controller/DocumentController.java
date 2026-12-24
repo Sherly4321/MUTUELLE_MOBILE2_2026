@@ -15,9 +15,9 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
 /**
- * Documents de la mutuelle en PDF ou en Word (lot 12) :
- * GET /api/documents/{type}?format=pdf|docx&… — téléchargement.
- * Types : bilan (portee, id), historique (exerciceId, sessionId, sens), releve (membreId),
+ * Documents de la mutuelle en PDF :
+ * GET /api/documents/{type}?format=pdf&… — téléchargement.
+ * Types : bilan-membres (exerciceId), bilan ou bilan-caisses (portee, id), historique (exerciceId, sessionId, sens), releve (membreId),
  * membres, suivi-annuel (exerciceId).
  */
 @RestController
@@ -40,7 +40,8 @@ public class DocumentController {
         try {
             DocumentService.Format f = DocumentService.format(format);
             DocumentMutuelle doc = switch (type) {
-                case "bilan" -> { exiger(requete, type); yield service.bilan(portee != null ? portee : "global", id != null ? id : "global"); }
+                case "bilan-membres" -> { exiger(requete, type); yield service.bilanMembres(exerciceId); }
+                case "bilan", "bilan-caisses" -> { exiger(requete, type); yield service.bilan(portee != null ? portee : "global", id != null ? id : "global"); }
                 case "historique" -> { exiger(requete, type); yield service.historique(exerciceId, sessionId, sens); }
                 case "membres" -> { exiger(requete, type); yield service.membres(); }
                 case "suivi-annuel" -> { exiger(requete, type); yield service.suiviAnnuel(exerciceId); }

@@ -80,6 +80,7 @@ public class BilanService {
         BigDecimal totalInterets = BigDecimal.ZERO;
         BigDecimal detteInscription = BigDecimal.ZERO;
         BigDecimal detteSolidarite = BigDecimal.ZERO;
+        BigDecimal detteRenflouement = BigDecimal.ZERO;
         BigDecimal detteEmprunt = BigDecimal.ZERO;
         long actifs = 0;
         for (Membre membre : membres) {
@@ -87,6 +88,7 @@ public class BilanService {
             totalInterets = totalInterets.add(valeur(membre.getInteret()));
             detteInscription = detteInscription.add(valeur(membre.getDetteInscription()));
             detteSolidarite = detteSolidarite.add(valeur(membre.getDetteSolidarite()));
+            detteRenflouement = detteRenflouement.add(valeur(membre.getDetteRenflouement()));
             detteEmprunt = detteEmprunt.add(valeur(membre.getDette()));
             if (!"Inactif".equals(membre.getEtat())) {
                 actifs++;
@@ -125,8 +127,9 @@ public class BilanService {
                 .dettes(BilanResponse.Dettes.builder()
                         .detteInscription(detteInscription)
                         .detteSolidarite(detteSolidarite)
+                        .detteRenflouement(detteRenflouement)
                         .detteEmprunt(detteEmprunt)
-                        .total(detteInscription.add(detteSolidarite).add(detteEmprunt))
+                        .total(detteInscription.add(detteSolidarite).add(detteRenflouement).add(detteEmprunt))
                         .build())
                 .effectifs(BilanResponse.Effectifs.builder()
                         .total(membres.size())
@@ -166,10 +169,12 @@ public class BilanService {
         // fin d'exercice relève du lot L6, aucune valeur n'est anticipée ici.
         BigDecimal detteInscription = BigDecimal.ZERO;
         BigDecimal detteSolidarite = BigDecimal.ZERO;
+        BigDecimal detteRenflouement = BigDecimal.ZERO;
         BigDecimal detteEmprunt = BigDecimal.ZERO;
         for (Membre membre : membreRepository.findAll()) {
             detteInscription = detteInscription.add(valeur(membre.getDetteInscription()));
             detteSolidarite = detteSolidarite.add(valeur(membre.getDetteSolidarite()));
+            detteRenflouement = detteRenflouement.add(valeur(membre.getDetteRenflouement()));
             detteEmprunt = detteEmprunt.add(valeur(membre.getDette()));
         }
 
@@ -193,8 +198,9 @@ public class BilanService {
                 .dettes(BilanResponse.Dettes.builder()
                         .detteInscription(detteInscription)
                         .detteSolidarite(detteSolidarite)
+                        .detteRenflouement(detteRenflouement)
                         .detteEmprunt(detteEmprunt)
-                        .total(detteInscription.add(detteSolidarite).add(detteEmprunt))
+                        .total(detteInscription.add(detteSolidarite).add(detteRenflouement).add(detteEmprunt))
                         .build())
                 .calculeLe(horloge.now())
                 .build();
@@ -316,9 +322,8 @@ public class BilanService {
             return "Exercice " + exercice.getId();
         }
         String debut = exercice.getDateOuverture().format(FORMAT_LIBELLE);
-        String fin = exercice.getDateFermeture() != null
-                ? exercice.getDateFermeture().format(FORMAT_LIBELLE)
-                : "en cours";
-        return "Exercice du " + debut + " au " + fin;
+        return exercice.getDateFermeture() != null
+                ? "Exercice du " + debut + " au " + exercice.getDateFermeture().format(FORMAT_LIBELLE)
+                : "Exercice ouvert le " + debut + " (en cours)";
     }
 }

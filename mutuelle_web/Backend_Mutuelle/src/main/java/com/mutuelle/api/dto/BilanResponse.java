@@ -131,6 +131,7 @@ public class BilanResponse {
     public static class Dettes {
         private BigDecimal detteInscription;
         private BigDecimal detteSolidarite;
+        private BigDecimal detteRenflouement;
         private BigDecimal detteEmprunt;
         private BigDecimal total;
     }

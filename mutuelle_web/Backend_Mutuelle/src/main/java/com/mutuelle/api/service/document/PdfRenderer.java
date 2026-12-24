@@ -25,7 +25,7 @@ public final class PdfRenderer {
         Font petit = FontFactory.getFont(FontFactory.HELVETICA, 8, Color.GRAY);
 
         ByteArrayOutputStream out = new ByteArrayOutputStream();
-        Document pdf = new Document(PageSize.A4, 40, 40, 48, 48);
+        Document pdf = new Document(doc.paysage ? PageSize.A4.rotate() : PageSize.A4, doc.paysage ? 28 : 40, doc.paysage ? 28 : 40, 40, 44);
         try {
             PdfWriter.getInstance(pdf, out);
             HeaderFooter pied = new HeaderFooter(new Phrase("Mutuelle ENSPY · " + doc.titre + " · page ", petit), true);
@@ -65,15 +65,38 @@ public final class PdfRenderer {
                     if (tb.lignes().isEmpty()) {
                         pdf.add(new Paragraph("Aucune donnée.", petit));
                     } else {
-                        PdfPTable table = new PdfPTable(largeurs(tb));
+                        PdfPTable table = new PdfPTable(s.largeurs != null && s.largeurs.length == tb.entetes().size() ? s.largeurs : largeurs(tb));
                         table.setWidthPercentage(100);
-                        table.setHeaderRows(1);
-                        for (int i = 0; i < tb.entetes().size(); i++) {
-                            table.addCell(cellule(tb.entetes().get(i), gras, droite(tb, i) ? Element.ALIGN_RIGHT : Element.ALIGN_LEFT, fondEntete));
+                        boolean[] encadre = new boolean[tb.entetes().size()];
+                        boolean[] debut = new boolean[encadre.length];
+                        boolean[] fin = new boolean[encadre.length];
+                        if (!s.groupes.isEmpty()) {
+                            table.setHeaderRows(2);
+                            int col = 0;
+                            for (DocumentMutuelle.Groupe g : s.groupes) {
+                                table.addCell(celluleGroupe(g, principal));
+                                for (int k = 0; k < g.colonnes() && col + k < encadre.length; k++) encadre[col + k] = g.encadre();
+                                if (g.encadre() && col < encadre.length) debut[col] = true;
+                                if (g.encadre() && col + g.colonnes() - 1 < encadre.length) fin[col + g.colonnes() - 1] = true;
+                                col += g.colonnes();
+                            }
+                        } else {
+                            table.setHeaderRows(1);
                         }
-                        for (var ligne : tb.lignes()) {
+                        for (int i = 0; i < tb.entetes().size(); i++) {
+                            PdfPCell c = cellule(tb.entetes().get(i), gras, droite(tb, i) ? Element.ALIGN_RIGHT : Element.ALIGN_LEFT, fondEntete);
+                            c.setVerticalAlignment(Element.ALIGN_MIDDLE);
+                            if (encadre[i]) bordsRouges(c, debut[i], fin[i], false);
+                            table.addCell(c);
+                        }
+                        for (int r = 0; r < tb.lignes().size(); r++) {
+                            var ligne = tb.lignes().get(r);
+                            boolean totaux = s.ligneTotaux && r == tb.lignes().size() - 1;
                             for (int i = 0; i < ligne.size(); i++) {
-                                table.addCell(cellule(ligne.get(i), normal, droite(tb, i) ? Element.ALIGN_RIGHT : Element.ALIGN_LEFT, null));
+                                PdfPCell c = cellule(ligne.get(i), totaux ? gras : normal, droite(tb, i) ? Element.ALIGN_RIGHT : Element.ALIGN_LEFT,
+                                        totaux ? fondEntete : null);
+                                if (i < encadre.length && encadre[i]) bordsRouges(c, debut[i], fin[i], r == tb.lignes().size() - 1);
+                                table.addCell(c);
                             }
                         }
                         pdf.add(table);
@@ -121,6 +144,49 @@ public final class PdfRenderer {
         c.setPadding(4);
         c.setBorderColor(new Color(225, 225, 225));
         if (fond != null) c.setBackgroundColor(fond);
+        return c;
+    }
+
+    private static final Color ROUGE = new Color(192, 0, 0);
+    private static final Color JAUNE = new Color(255, 242, 0);
+
+    private static void rouge(PdfPCell c) {
+        c.setBorderColor(ROUGE);
+        c.setBorderWidth(1.2f);
+    }
+
+    /** Encadré rouge d'un bloc de colonnes : seuls les bords extérieurs du bloc sont rouges. */
+    private static void bordsRouges(PdfPCell c, boolean gauche, boolean droite, boolean bas) {
+        c.setUseVariableBorders(true);
+        if (gauche) { c.setBorderColorLeft(ROUGE); c.setBorderWidthLeft(1.2f); }
+        if (droite) { c.setBorderColorRight(ROUGE); c.setBorderWidthRight(1.2f); }
+        if (bas) { c.setBorderColorBottom(ROUGE); c.setBorderWidthBottom(1.2f); }
+    }
+
+    /** En-tête groupé : libellé en italique, puis détail et montant du forfait surligné en jaune. */
+    private static PdfPCell celluleGroupe(DocumentMutuelle.Groupe g, Color principal) {
+        Font italique = FontFactory.getFont(FontFactory.HELVETICA_OBLIQUE, 10, Color.BLACK);
+        Font detail = FontFactory.getFont(FontFactory.HELVETICA_OBLIQUE, 8.5f, Color.BLACK);
+        Font montant = FontFactory.getFont(FontFactory.HELVETICA_BOLDOBLIQUE, 9.5f, Color.BLACK);
+        Paragraph p = new Paragraph();
+        p.setAlignment(Element.ALIGN_CENTER);
+        if (g.libelle() != null && !g.libelle().isBlank()) p.add(new Chunk(g.libelle(), italique));
+        if (g.detail() != null || g.montant() != null) {
+            p.add(Chunk.NEWLINE);
+            if (g.detail() != null) p.add(new Chunk(g.detail() + "  ", detail));
+            if (g.montant() != null) {
+                Chunk m = new Chunk(" " + g.montant() + " ", montant);
+                m.setBackground(JAUNE);
+                p.add(m);
+            }
+        }
+        PdfPCell c = new PdfPCell();
+        c.addElement(p);
+        c.setColspan(Math.max(1, g.colonnes()));
+        c.setPadding(3);
+        c.setPaddingBottom(5);
+        c.setBorderColor(new Color(225, 225, 225));
+        if (g.encadre()) rouge(c);
         return c;
     }
 

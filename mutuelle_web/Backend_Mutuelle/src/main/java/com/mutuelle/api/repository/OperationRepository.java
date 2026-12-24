@@ -28,6 +28,9 @@ public interface OperationRepository extends JpaRepository<Operation, String> {
     /** Historique d'un membre (BF-20, BF-22). */
     List<Operation> findByMembreIdOrderByDateOperationDesc(String membreId);
 
+    /** Écritures dont la référence commence par ce préfixe (ex. recouvrements sur l'épargne). */
+    List<Operation> findByReferenceTypeStartingWith(String prefixe);
+
     /** Écritures filles d'une écriture parente (règle métier 4.3.2). */
     List<Operation> findByOperationParenteIdOrderByDateOperationAsc(String operationParenteId);
 
