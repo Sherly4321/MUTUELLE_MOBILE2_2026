@@ -149,10 +149,10 @@ public class AssistantService {
     }
 
     private String renflouement(Membre m) {
-        String regle = "À la fin de l'exercice, les dépenses de l'année sont partagées entre les membres à jour."
+        String regle = "À la fin de l'exercice, les dépenses de l'année sont partagées à parts égales entre tous les membres actifs."
                 + " Les aides versées (maladie, décès…) sont renflouées dans la caisse de solidarité ;"
                 + " l'agapé, la prime du bureau et les autres dépenses de fonctionnement dans la caisse d'inscription."
-                + " Tous les membres participent, y compris ceux qui ont reçu une aide. Il n'y a pas de pénalité de retard sur le renflouement.";
+                + " Tous les membres participent, y compris ceux qui ont reçu une aide ou qui ont déjà une dette. Il n'y a pas de pénalité de retard sur le renflouement.";
         return m == null ? regle : regle + " Il vous reste " + fcfa(m.getDetteRenflouement()) + " de renflouement à payer.";
     }
 

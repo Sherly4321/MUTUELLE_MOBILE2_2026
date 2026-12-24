@@ -49,7 +49,7 @@ export default function ExercicesScreen({ breadcrumb }: { breadcrumb: string[] }
             <View style={{ marginTop: 6 }}>
               <KeyValue label="Dépenses d'assistance (→ caisse solidarité)" value={fcfa(simu.data.totalAssistances)} />
               <KeyValue label="Agapé, prime du bureau, fonctionnement (→ caisse inscription)" value={fcfa(simu.data.totalFonctionnement)} />
-              <KeyValue label="Membres à jour" value={String(simu.data.nbMembresAJour)} />
+              <KeyValue label="Membres actifs" value={String(simu.data.nbMembresAJour)} />
               <KeyValue label="Renflouement par membre" value={`${fcfa(simu.data.partTotale)} (solidarité ${fcfa(simu.data.partSolidarite)} + inscription ${fcfa(simu.data.partInscription)})`} strong />
               <Text style={[styles.muted, { marginTop: 6 }]}>Les emprunts non remboursés à la date de fin restent dus : ils sont reportés sur l'exercice suivant.</Text>
             </View>

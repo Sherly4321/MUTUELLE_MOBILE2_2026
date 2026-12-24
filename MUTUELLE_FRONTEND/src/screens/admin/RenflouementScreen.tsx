@@ -15,7 +15,7 @@ import { STATUT_VERSEMENT_LABELS, amount, date, dateTime, fcfa, fullName } from 
 /**
  * Renflouement annuel (réunion §3.1–3.2) : calculé à la clôture de l'exercice.
  * Dépenses d'assistance → part solidarité ; agapé + prime du bureau + autres dépenses → part inscription ;
- * chaque total est divisé par le nombre de membres à jour. Le paiement est ventilé par le serveur
+ * chaque total est divisé par le nombre de membres actifs (non désactivés). Le paiement est ventilé par le serveur
  * entre les deux caisses. Aucune pénalité de retard.
  */
 export default function RenflouementScreen({ breadcrumb }: { breadcrumb: string[] }) {
@@ -42,14 +42,14 @@ export default function RenflouementScreen({ breadcrumb }: { breadcrumb: string[
   return (
     <Page>
       <ScreenHeader variant="stack" breadcrumb={breadcrumb} eyebrow="FIN D'EXERCICE" title="Renflouement"
-        subtitle="Les dépenses de l'année sont réparties entre les membres à jour, à la clôture de l'exercice."
+        subtitle="Les dépenses de l'année sont réparties entre tous les membres actifs, à la clôture de l'exercice."
         actions={op.canWrite ? <Button title="Enregistrer un paiement" icon="plus" onPress={() => setForm(true)} /> : <Badge label="Lecture seule" tone="info" />} />
 
       <Banner icon="refresh-cw" eyebrow="Exercice en cours — aperçu de la clôture"
-        title={simu.data ? `${fcfa(simu.data.partTotale)} par membre à jour` : simu.isLoading ? "…" : "Aucun exercice en cours"}
-        text={simu.data ? `Assistances ${fcfa(simu.data.totalAssistances)} → ${fcfa(simu.data.partSolidarite)} (solidarité) · Fonctionnement ${fcfa(simu.data.totalFonctionnement)} → ${fcfa(simu.data.partInscription)} (inscription) · ${simu.data.nbMembresAJour} membres à jour` : undefined} />
+        title={simu.data ? `${fcfa(simu.data.partTotale)} par membre actif` : simu.isLoading ? "…" : "Aucun exercice en cours"}
+        text={simu.data ? `Assistances ${fcfa(simu.data.totalAssistances)} → ${fcfa(simu.data.partSolidarite)} (solidarité) · Fonctionnement ${fcfa(simu.data.totalFonctionnement)} → ${fcfa(simu.data.partInscription)} (inscription) · ${simu.data.nbMembresAJour} membres actifs` : undefined} />
       <InfoBox style={{ marginTop: 16 }}>
-        <Text style={styles.note}>Chaque membre à jour contribue, y compris s'il a reçu une aide. Un membre à jour n'a ni dette de solidarité ni dette de renflouement (les emprunts ne comptent pas). Aucune pénalité n'est appliquée sur le renflouement : un membre en retard ne peut simplement pas recevoir d'aide.</Text>
+        <Text style={styles.note}>Tous les membres actifs contribuent à parts égales, y compris ceux qui ont reçu une aide ou qui ont déjà une dette. Seuls les comptes désactivés sont exclus. Aucune pénalité n'est appliquée sur le renflouement : un membre en retard ne peut simplement pas recevoir d'aide.</Text>
       </InfoBox>
 
       <Panel style={{ marginTop: 16 }}>

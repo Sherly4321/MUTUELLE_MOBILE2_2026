@@ -23,8 +23,8 @@ import java.util.UUID;
  * <ul>
  *   <li>Dépenses d'assistance de l'exercice (écritures AIDE) → part destinée à la caisse de solidarité.</li>
  *   <li>Agapé + prime du bureau + autres dépenses de fonctionnement → part destinée à la caisse d'inscription.</li>
- *   <li>Chaque total est divisé par le nombre de membres à jour (aucune dette de solidarité ni de
- *       renflouement ; l'emprunt n'est pas pris en compte). Les bénéficiaires d'aides contribuent aussi.</li>
+ *   <li>Chaque total est divisé par le nombre de membres actifs (comptes non désactivés). Tous contribuent,
+ *       y compris les bénéficiaires d'aides et les membres qui ont déjà une dette.</li>
  *   <li>Aucune pénalité de retard sur le renflouement.</li>
  * </ul>
  */
@@ -47,6 +47,7 @@ public class RenflouementService {
         private String exerciceId;
         private BigDecimal totalAssistances;
         private BigDecimal totalFonctionnement;
+        /** Nombre de contributeurs (membres actifs) ; nom conservé pour les applications déjà installées. */
         private long nbMembresAJour;
         private BigDecimal partSolidarite;
         private BigDecimal partInscription;
@@ -57,8 +58,8 @@ public class RenflouementService {
     /** Aperçu du calcul, sans rien enregistrer. */
     @Transactional(readOnly = true)
     public Calcul simuler(Exercice exercice) {
-        List<Membre> aJour = membresAJour();
-        return construire(exercice, aJour.size());
+        List<Membre> contributeurs = membresActifs();
+        return construire(exercice, contributeurs.size());
     }
 
     /**
@@ -72,14 +73,14 @@ public class RenflouementService {
             c.setDejaCalcule(true);
             return c;
         }
-        List<Membre> aJour = membresAJour();
-        Calcul calcul = construire(exercice, aJour.size());
-        if (aJour.isEmpty() || calcul.getPartTotale().signum() == 0) {
-            log.info("[RENFLOUEMENT] Exercice {} : rien à renflouer (membres à jour : {}, total : {}).",
-                    exercice.getId(), aJour.size(), calcul.getPartTotale());
+        List<Membre> contributeurs = membresActifs();
+        Calcul calcul = construire(exercice, contributeurs.size());
+        if (contributeurs.isEmpty() || calcul.getPartTotale().signum() == 0) {
+            log.info("[RENFLOUEMENT] Exercice {} : rien à renflouer (membres actifs : {}, total : {}).",
+                    exercice.getId(), contributeurs.size(), calcul.getPartTotale());
             return calcul;
         }
-        for (Membre membre : aJour) {
+        for (Membre membre : contributeurs) {
             renflouementRepository.save(Renflouement.builder()
                     .id(UUID.randomUUID().toString())
                     .membre(membre)
@@ -92,10 +93,10 @@ public class RenflouementService {
             membre.mettreAJourEtat();
             membreRepository.save(membre);
         }
-        log.info("[RENFLOUEMENT] Exercice {} : assistances {} + fonctionnement {} répartis entre {} membres à jour "
+        log.info("[RENFLOUEMENT] Exercice {} : assistances {} + fonctionnement {} répartis entre {} membres actifs "
                         + "→ part solidarité {}, part inscription {}.",
                 exercice.getId(), calcul.getTotalAssistances(), calcul.getTotalFonctionnement(),
-                aJour.size(), calcul.getPartSolidarite(), calcul.getPartInscription());
+                contributeurs.size(), calcul.getPartSolidarite(), calcul.getPartInscription());
         return calcul;
     }
 
@@ -168,22 +169,21 @@ public class RenflouementService {
         return impute;
     }
 
-    /** Membres à jour : actifs, sans dette de solidarité ni de renflouement (emprunts exclus). */
-    private List<Membre> membresAJour() {
+    /** Contributeurs au renflouement : tous les membres dont le compte n'est pas désactivé. */
+    private List<Membre> membresActifs() {
         return membreRepository.findAll().stream()
                 .filter(m -> !Boolean.FALSE.equals(m.getActif()))
-                .filter(m -> m.getDetteSolidariteEtRenflouement().signum() == 0)
                 .toList();
     }
 
-    private Calcul construire(Exercice exercice, long nbAJour) {
+    private Calcul construire(Exercice exercice, long nbContributeurs) {
         BigDecimal assistances = valeur(operationRepository.totalParTypeEtExercice(TypeOperation.AIDE, exercice.getId()));
         BigDecimal fonctionnement = valeur(operationRepository.totalParTypeEtExercice(TypeOperation.AGAPE, exercice.getId()))
                 .add(valeur(operationRepository.totalParTypeEtExercice(TypeOperation.DEPENSE_FONCTIONNEMENT, exercice.getId())));
         BigDecimal partS = BigDecimal.ZERO;
         BigDecimal partI = BigDecimal.ZERO;
-        if (nbAJour > 0) {
-            BigDecimal n = BigDecimal.valueOf(nbAJour);
+        if (nbContributeurs > 0) {
+            BigDecimal n = BigDecimal.valueOf(nbContributeurs);
             partS = assistances.divide(n, 0, RoundingMode.CEILING);
             partI = fonctionnement.divide(n, 0, RoundingMode.CEILING);
         }
@@ -191,7 +191,7 @@ public class RenflouementService {
                 .exerciceId(exercice.getId())
                 .totalAssistances(assistances)
                 .totalFonctionnement(fonctionnement)
-                .nbMembresAJour(nbAJour)
+                .nbMembresAJour(nbContributeurs)
                 .partSolidarite(partS)
                 .partInscription(partI)
                 .partTotale(partS.add(partI))
